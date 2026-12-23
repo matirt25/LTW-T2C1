@@ -1,0 +1,15 @@
+# Keep the skeleton, not local datasets, experiments or model artifacts.
+/Datasets/**
+!/Datasets/Raw/
+!/Datasets/Processed/
+!/Datasets/Splits/
+/Experiments/**
+/Artifacts/**
+!**/.gitkeep
+__pycache__/
+*.py[cod]
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
