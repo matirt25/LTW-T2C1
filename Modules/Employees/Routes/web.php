@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Training\Routes as ExampleRoutes;
 use Illuminate\Support\Facades\Route;
+use Modules\Employees\App\Http\Controllers\MovementController;
 use Modules\Employees\App\Http\Controllers\OnboardingController;
 
 // Scanner lõi đã bọc web + module.active:Employees; vẫn bắt buộc auth + can:access Employees.
@@ -27,6 +28,19 @@ Route::prefix('modules/employees')
             Route::patch('/{employeeId}/documents/{documentId}/consent', [OnboardingController::class, 'updateDocumentConsent'])->name('documents.consent');
             Route::get('/{employeeId}/documents/{documentId}/download', [OnboardingController::class, 'downloadDocument'])->name('documents.download');
         });
+
+        Route::prefix('transfers')->name('transfers.')->group(function (): void {
+            Route::get('/', [MovementController::class, 'index'])->name('index');
+            Route::get('/create', [MovementController::class, 'create'])->name('create');
+            Route::post('/', [MovementController::class, 'store'])->name('store');
+            Route::get('/{movementId}', [MovementController::class, 'show'])->name('show');
+            Route::post('/{movementId}/approve', [MovementController::class, 'approve'])->name('approve');
+            Route::post('/{movementId}/reject', [MovementController::class, 'reject'])->name('reject');
+            Route::post('/{movementId}/cancel', [MovementController::class, 'cancel'])->name('cancel');
+            Route::post('/{movementId}/apply', [MovementController::class, 'apply'])->name('apply');
+        });
+
+        Route::get('/reports/history', [MovementController::class, 'historyReport'])->name('reports.history');
     });
 
 // Giữ nguyên vùng thực hành mẫu của phân hệ Employees theo hướng dẫn custom ERP.Core.

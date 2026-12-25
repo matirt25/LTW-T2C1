@@ -40,6 +40,18 @@ return [
         ],
     ],
 
+    // TODO(G0): Target modules for movement synchronization upon application (HR-MF-02).
+    'movement_handoff_targets' => [
+        [
+            'target_module' => 'Planning',
+            'handoff_type' => 'organization_movement_sync',
+            'reason' => 'TODO(G0): Consumer đồng bộ biến động cơ cấu Planning chưa kích hoạt; giữ trạng thái pending để đối soát.',
+        ],
+    ],
+
+    // TODO(G0): Số ngày tối đa cho phép điều chuyển hồi tố chờ chủ nghiệp vụ chốt (null = không giới hạn số ngày nhưng luôn bắt buộc duyệt/đối soát riêng).
+    'retroactive_movement_max_days' => null,
+
     'permissions' => [
         'module' => 'access Employees',
         'onboarding_view' => 'employees.onboarding.view',
@@ -49,5 +61,11 @@ return [
         'pii_view' => 'employees.pii.view',
         'pii_manage' => 'employees.pii.manage',
         'documents_download' => 'employees.documents.download',
+        'movements_view' => 'employees.movements.view',
+        'movements_create' => 'employees.movements.create',
+        'movements_approve' => 'employees.movements.approve',
+        'movements_approve_retroactive' => 'employees.movements.approve_retroactive',
+        'movements_apply' => 'employees.movements.apply',
+        'reports_history' => 'employees.reports.history',
     ],
 ];

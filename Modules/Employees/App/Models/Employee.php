@@ -128,6 +128,16 @@ class Employee extends Model
         return $this->hasMany(IntegrationHandoff::class, 'source_employee_id')->latest();
     }
 
+    public function movements(): HasMany
+    {
+        return $this->hasMany(EmployeeMovement::class, 'employee_id')->latest();
+    }
+
+    public function workHistories(): HasMany
+    {
+        return $this->hasMany(EmployeeWorkHistory::class, 'employee_id')->orderByDesc('valid_from');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

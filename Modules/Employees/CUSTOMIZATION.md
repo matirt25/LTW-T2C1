@@ -21,3 +21,22 @@
 - **Kiểm tra & khôi phục:**
   - Migration hỗ trợ `down()` xóa sạch các bảng `emp_*` theo thứ tự khóa ngoại ngược.
   - Chạy kiểm thử: `docker compose --profile mysql exec -T app php Modules/Employees/Tests/verify_onboarding.php` và kiểm thử mẫu lõi `docker compose --profile mysql exec -T app php tests/Training/verify.php`.
+
+
+---
+
+## Bổ sung thay đổi — HR-FR-02 (Điều chuyển & biến động nhân sự)
+
+- **FR, MF, AC, RQ liên quan:** `HR-FR-02` → `HR-MF-02` → `HR-AC-02` & `HR-RQ-CORE-02`
+- **Phần mềm tham khảo:** Odoo 18 — Departments (`https://www.odoo.com/documentation/18.0/applications/hr/employees/departments.html`), kết hợp hợp đồng `HR-RQ-CORE-02` (lưu lịch sử hiệu lực `valid_from`/`valid_to`, không ghi đè quá khứ, không áp dụng sớm điều chuyển tương lai, duyệt/đối soát riêng cho biến động hồi tố).
+- **Các điểm cần chủ nghiệp vụ xác nhận (`TODO(G0)`):**
+  - Giới hạn số ngày hồi tố tối đa (`retroactive_movement_max_days` trong `Config/options.php`, hiện để `null` nhưng luôn yêu cầu quyền `employees.movements.approve_retroactive` và ghi chú đối soát bắt buộc).
+  - Chính sách phê duyệt đa cấp theo đơn vị đi/đơn vị đến.
+  - Consumer đồng bộ sang phân hệ `Planning`: tái sử dụng bảng `emp_integration_handoffs` với trạng thái `pending` kèm `source_employee_id`, `event_id`, `effective_date`, `source_version` (không mock thành công giả).
+- **Bảng dữ liệu mới (đa CSDL, không dùng DB `ENUM`):**
+  - `emp_employee_movements`, `emp_employee_work_histories`, `emp_movement_audits` (và tái sử dụng `emp_integration_handoffs`).
+- **Route & Command mới:**
+  - Web: `/modules/employees/transfers/...` và `/modules/employees/reports/history` (bọc `web`, `module.active:Employees`, `auth`, `can:access Employees`).
+  - API: `/api/modules/employees/transfers/...` và `/api/modules/employees/reports/history` (bọc `api`, `auth:sanctum`, `module.active:Employees`, `can:access Employees`).
+  - Command: `php artisan employees:apply-due-movements` áp dụng các đề nghị đã duyệt khi đến `effective_date`.
+- **Kiểm thử:** `docker compose --profile mysql exec -T app php Modules/Employees/Tests/verify_movement.php`.

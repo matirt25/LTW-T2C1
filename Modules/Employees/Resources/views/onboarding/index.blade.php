@@ -4,6 +4,8 @@
 
 @section('content')
 <div class="space-y-6">
+    @include('employees::components.module-nav')
+
     <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
         <div class="space-y-1">
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">Tiếp nhận nhân viên mới</h1>

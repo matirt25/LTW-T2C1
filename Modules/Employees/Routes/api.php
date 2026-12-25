@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Modules\Employees\App\Http\Controllers\Api\MovementApiController;
 use Modules\Employees\App\Http\Controllers\Api\OnboardingApiController;
 
 Route::prefix('onboarding')
@@ -19,3 +20,18 @@ Route::prefix('onboarding')
         Route::patch('/{employeeId}/documents/{documentId}/consent', [OnboardingApiController::class, 'updateDocumentConsent'])->name('documents.consent');
         Route::get('/{employeeId}/documents/{documentId}/download', [OnboardingApiController::class, 'downloadDocument'])->name('documents.download');
     });
+
+Route::prefix('transfers')
+    ->name('api.modules.employees.transfers.')
+    ->group(function (): void {
+        Route::get('/', [MovementApiController::class, 'index'])->name('index');
+        Route::post('/', [MovementApiController::class, 'store'])->name('store');
+        Route::get('/{movementId}', [MovementApiController::class, 'show'])->name('show');
+        Route::post('/{movementId}/approve', [MovementApiController::class, 'approve'])->name('approve');
+        Route::post('/{movementId}/reject', [MovementApiController::class, 'reject'])->name('reject');
+        Route::post('/{movementId}/cancel', [MovementApiController::class, 'cancel'])->name('cancel');
+        Route::post('/{movementId}/apply', [MovementApiController::class, 'apply'])->name('apply');
+    });
+
+Route::get('/reports/history', [MovementApiController::class, 'historyReport'])
+    ->name('api.modules.employees.reports.history');
