@@ -2,7 +2,7 @@
 
 **Trạng thái:** Đang hiệu lực (thiết kế đích; nghiệp vụ chưa triển khai) — kiến trúc module Employees.
 
-Gốc phân hệ: `D:\WebEmployees\Modules\Employees`. Mọi đường dẫn dưới đây tính từ gốc này. Trước khi sửa, đọc [quy ước chung cho agent](../AGENTS.md) và [yêu cầu gốc](../REQUIREMENTS.md).
+Gốc phân hệ: `D:\WebEmployees\Modules\Employees`. Mọi đường dẫn dưới đây tính từ gốc này. Trước khi sửa, đọc [quy ước chung cho agent](../../AGENTS.md) và [yêu cầu gốc](../../REQUIREMENTS.md).
 
 ## 1. System Overview — Tổng quan hệ thống
 
@@ -16,13 +16,13 @@ Xem [bản đồ thư mục](PROJECT_STRUCTURE.md). Phần nghiệp vụ hiện 
 
 ### Quy ước nạp lớp và tài nguyên
 
-- [Composer của ERP.Core](../../../composer.json) ánh xạ `Modules\` tới `Modules/`. Ví dụ `App/Models/Employee.php` dùng namespace `Modules\Employees\App\Models`. Giữ đúng chữ hoa/thường để chạy trên Linux.
-- [Scanner lõi](../../../app/Providers/ModuleServiceProvider.php) tìm `Providers/ModuleServiceProvider.php` và lớp `Modules\Employees\Providers\ModuleServiceProvider`, **không** tìm trong `App/Providers`. Khi triển khai provider, đăng ký migration bằng `loadMigrationsFrom`, view bằng `loadViewsFrom` và tài nguyên cần dùng. Không đăng ký lại scanner hay nạp `Routes/web.php` lần hai.
+- [Composer của ERP.Core](../../../../composer.json) ánh xạ `Modules\` tới `Modules/`. Ví dụ `App/Models/Employee.php` dùng namespace `Modules\Employees\App\Models`. Giữ đúng chữ hoa/thường để chạy trên Linux.
+- [Scanner lõi](../../../../app/Providers/ModuleServiceProvider.php) tìm `Providers/ModuleServiceProvider.php` và lớp `Modules\Employees\Providers\ModuleServiceProvider`, **không** tìm trong `App/Providers`. Khi triển khai provider, đăng ký migration bằng `loadMigrationsFrom`, view bằng `loadViewsFrom` và tài nguyên cần dùng. Không đăng ký lại scanner hay nạp `Routes/web.php` lần hai.
 - API, bản dịch, tài nguyên trình duyệt và worker riêng cần cơ chế đăng ký hoặc triển khai tương ứng. Tạo thư mục không tự công khai file, chạy worker hay kích hoạt route. Không đặt CV, hợp đồng trong `Resources/` hoặc vùng public.
 
 ## 3. Module Responsibilities — Trách nhiệm theo luồng
 
-Đối chiếu [sơ đồ Use Case](UseCase.svg) và [đặc tả](FUNCTION_REQUIREMENTS.md). Các cột dịch vụ và giao diện là đường dẫn tương đối trong `App/Services/` và `Resources/views/`.
+Đối chiếu [đặc tả](SPECIFICATION.md); sơ đồ Use Case sẽ được bổ sung sau. Các cột dịch vụ và giao diện là đường dẫn tương đối trong `App/Services/` và `Resources/views/`.
 
 | Luồng | Dịch vụ phụ trách | Giao diện | Điều kiện cần chứng minh |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Xem [bản đồ thư mục](PROJECT_STRUCTURE.md). Phần nghiệp vụ hiện 
 
 ## 5. Control Flow — Luồng điều khiển
 
-Ví dụ duyệt nghỉ: máy chủ lấy người duyệt từ phiên đăng nhập, kiểm tra quyền trên đơn, khóa hoặc kiểm tra phiên bản và số dư trong cùng giao dịch. Ghi quyết định, biến động phép và dấu vết một lần. Sau commit mới phát sự kiện khả dụng. Service phải bảo đảm thứ tự này một cách tường minh vì [cấu hình queue](../../../config/queue.php) đặt `after_commit` của kết nối database là `false`. Nếu Planning không hoạt động, đánh dấu cần đối soát thay vì báo đã đồng bộ. Thử lại dùng cùng mã sự kiện, không trừ phép lần nữa.
+Ví dụ duyệt nghỉ: máy chủ lấy người duyệt từ phiên đăng nhập, kiểm tra quyền trên đơn, khóa hoặc kiểm tra phiên bản và số dư trong cùng giao dịch. Ghi quyết định, biến động phép và dấu vết một lần. Sau commit mới phát sự kiện khả dụng. Service phải bảo đảm thứ tự này một cách tường minh vì [cấu hình queue](../../../../config/queue.php) đặt `after_commit` của kết nối database là `false`. Nếu Planning không hoạt động, đánh dấu cần đối soát thay vì báo đã đồng bộ. Thử lại dùng cùng mã sự kiện, không trừ phép lần nữa.
 
 ## 6. Dependency Direction — Chiều phụ thuộc
 
@@ -62,8 +62,8 @@ Ranh giới dữ liệu: Planning nhận ngày hiệu lực và khả dụng; Ti
 
 - `SkillExtraction/` và `CourseRecommendation/` đều tách `Training/`, `Evaluation/`, `Inference/` để phân biệt huấn luyện, đo chất lượng và dự đoán.
 - `Shared/` chứa xử lý dùng chung; `Serving/` là giao diện suy luận do nhóm vận hành.
-- `Datasets/{Raw,Processed,Splits}` chứa dữ liệu cục bộ theo giai đoạn. `Experiments/` lưu đầu ra thử nghiệm và `Artifacts/` lưu checkpoint cục bộ. Xem [quy tắc loại trừ](../AI/.gitignore). Đây không phải cơ chế bảo mật hay nơi lưu CV thật mặc định.
-- Kiểm tra lại quyền, sự đồng ý và phiên bản trước khi công bố. Nếu nguồn cũ, mất quyền hoặc model không khả dụng, không tự động áp dụng dự đoán. Lưu bằng chứng theo [chuẩn AI](../../../AI_REQUIREMENTS_STANDARD.md).
+- `Datasets/{Raw,Processed,Splits}` chứa dữ liệu cục bộ theo giai đoạn. `Experiments/` lưu đầu ra thử nghiệm và `Artifacts/` lưu checkpoint cục bộ. Xem [quy tắc loại trừ](../../AI/.gitignore). Đây không phải cơ chế bảo mật hay nơi lưu CV thật mặc định.
+- Kiểm tra lại quyền, sự đồng ý và phiên bản trước khi công bố. Nếu nguồn cũ, mất quyền hoặc model không khả dụng, không tự động áp dụng dự đoán. Lưu bằng chứng theo [chuẩn AI](../../../../AI_REQUIREMENTS_STANDARD.md).
 
 ## 9. System Constraints — Ràng buộc hệ thống
 

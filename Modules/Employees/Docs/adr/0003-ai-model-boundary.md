@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (định hướng; model chưa được huấn luyện/triển khai)
 - **Date:** 2026-12-25
-- **Related:** `AI_REQUIREMENTS_STANDARD.md`, `Docs/CONTRACT.md`, `Docs/DATA_SCHEMA.md`, `Docs/NON_FUNCTION_REQUIREMENTS.md`
+- **Related:** `AI_REQUIREMENTS_STANDARD.md`, `Docs/Architecture/CONTRACT.md`, `Docs/Architecture/DATA_SCHEMA.md`, `Docs/Architecture/SPECIFICATION.md`
 
 ## Context
 

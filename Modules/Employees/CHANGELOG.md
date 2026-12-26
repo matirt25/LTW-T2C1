@@ -6,7 +6,9 @@
 
 - Gộp vai trò, quyền, quy trình, quản lý context và mẫu bàn giao của agent vào [AGENTS.md](AGENTS.md).
 - Gộp chín nhóm tiêu chuẩn phát triển vào [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md), từ Coding Standard đến Definition of Done.
-- Cập nhật đường dẫn tra cứu trong README, hướng dẫn đóng góp và phân công owner theo mục. Giữ nguyên `Docs/`.
+- Thống nhất thuật ngữ theo [GLOSSARY.md](GLOSSARY.md). Chưa phân công thành viên cố định; ghi người phụ trách và người đánh giá độc lập theo từng nhiệm vụ.
+- Đồng bộ `Docs/` theo cấu trúc mới: `Docs/Architecture/`, `Docs/Business process/`, `Docs/adr/`.
+- Gộp yêu cầu chức năng và yêu cầu phi chức năng thành `Docs/Architecture/SPECIFICATION.md`; bổ sung tham chiếu tài liệu quy trình doanh nghiệp; tạm thời chưa map ảnh Use Case.
 
 ## Theo dõi tiếp
 

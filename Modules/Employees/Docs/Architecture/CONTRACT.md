@@ -1,7 +1,7 @@
 # CONTRACT — Giao tiếp giữa các module và AI
 
 **Trạng thái:** Đặc tả contract đề xuất; chưa có API/endpoint hay event runtime nào được triển khai trong đợt tài liệu này.  
-**Liên quan:** [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [DATA_SCHEMA.md](DATA_SCHEMA.md), [REQUIREMENTS.md](../REQUIREMENTS.md) mục 7 và 13.
+**Liên quan:** [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [DATA_SCHEMA.md](DATA_SCHEMA.md), [REQUIREMENTS.md](../../REQUIREMENTS.md) mục 7 và 13.
 
 ## 1. Nguyên tắc chung
 

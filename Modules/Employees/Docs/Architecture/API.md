@@ -5,7 +5,7 @@
 ## 1. Quy ước chung (đề xuất)
 
 - Base web: `/modules/employees/...`; route phải qua middleware `auth`, `can:access Employees`, kiểm tra module active và policy theo bản ghi. API riêng chỉ thêm khi provider đăng ký route + middleware phù hợp.
-- Response JSON thống nhất: `{ "data": ..., "meta": { "request_id": "...", "version": "..." } }`; lỗi dùng envelope tại `Docs/CONTRACT.md` §4, bổ sung `fields` ở tầng module khi cần: `{ "error": { "code": "...", "message": "...", "fields": {}, "trace_id": "...", "retryable": false } }`.
+- Response JSON thống nhất: `{ "data": ..., "meta": { "request_id": "...", "version": "..." } }`; lỗi dùng envelope tại `Docs/Architecture/CONTRACT.md` §4, bổ sung `fields` ở tầng module khi cần: `{ "error": { "code": "...", "message": "...", "fields": {}, "trace_id": "...", "retryable": false } }`.
 - Phân trang bằng `page`, `per_page` có giới hạn; lọc/sắp xếp phải whitelist; không nhận `orderBy` thô từ client.
 - Ghi dữ liệu nhận `Idempotency-Key` hoặc `request_id`; xung đột phiên bản trả `409`, thiếu quyền `403`, chưa đăng nhập `401`, validation `422`.
 - Không trả về token, mật khẩu, dữ liệu nhạy cảm không cần thiết; che PII theo quyền.

@@ -19,13 +19,13 @@
 
 ## 2. Quy ước phiên bản
 
-- Không nâng version Laravel/PHP hoặc thêm dependency lớn nếu chưa có phê duyệt và cập nhật `DEPENDENCIES.md`.
+- Không nâng version Laravel/PHP hoặc thêm dependency lớn nếu chưa có phê duyệt và cập nhật `DEVELOPMENT_STANDARDS.md` (Dependencies).
 - Không ghi version chưa kiểm chứng vào tài liệu như sự thật; khi chốt dependency phải ghi nguồn và ngày kiểm tra.
 - AI model/dataset phải có version, checksum và manifest khi triển khai; không commit checkpoint/dataset lớn vào Git.
 - Database: viết Eloquent/Query Builder, tránh kiểu dữ liệu đặc thù; xác nhận driver thực tế trước khi kết luận tương thích.
 
 ## 3. Công cụ chất lượng
 
-- PHP: cú pháp `php -l`, test Laravel theo `TESTING.md`; lint/format theo `CODING_STANDARD.md`.
+- PHP: cú pháp `php -l`, test Laravel theo `DEVELOPMENT_STANDARDS.md` (Testing); lint/format theo `DEVELOPMENT_STANDARDS.md` (Coding Standard).
 - Python AI: cấu hình lint/type/test sẽ chốt khi tạo code AI; chưa tuyên bố đã có công cụ.
-- Git: theo `GIT_WORKFLOW.md`; CI/CODEOWNERS chưa bật trong đợt này.
+- Git: theo `DEVELOPMENT_STANDARDS.md` (Git Workflow); CI/CODEOWNERS chưa bật trong đợt này.
