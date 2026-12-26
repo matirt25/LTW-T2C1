@@ -1,6 +1,8 @@
 # Employees — Hướng dẫn làm việc nhóm và push code
 
-Áp dụng cho developer, reviewer, trưởng nhóm và AI agent làm việc trong `Modules/Employees/`. Đây là quy trình chung của nhóm, **không phải lệnh cho phép agent thao tác Git**. Đọc cùng [AGENT_CONTRACT.md](AGENT_CONTRACT.md), [kiến trúc](Docs/ACHITECHTURE.md) và [yêu cầu nghiệp vụ](REQUIREMENTS.md).
+Áp dụng cho developer, reviewer, trưởng nhóm và AI agent làm việc trong `Modules/Employees/`. Đây là quy trình chung của nhóm, **không phải lệnh cho phép agent thao tác Git**. Đọc cùng [AGENTS.md](AGENTS.md), [kiến trúc](Docs/ARCHITECTURE.md) và [yêu cầu nghiệp vụ](REQUIREMENTS.md).
+
+> **Nguồn chuẩn (SoT):** [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md#git-workflow) cho quy trình Git; [OWNERSHIP.md](OWNERSHIP.md) cho vai trò và reviewer. Nếu nguồn còn thiếu hoặc khác hướng dẫn bên dưới, hỏi trưởng nhóm trước khi tiếp tục.
 
 > **Một nhánh cho một task, một PR cho một mục đích.** Push nhánh task lên `matirt25/LTW-T2C1`, sau đó mở Pull Request (PR). Không push trực tiếp vào `main` hoặc `develop`, kể cả khi GitHub chưa chặn.
 
@@ -13,15 +15,9 @@
 
 ## 2. Chọn nhánh và cách hợp nhất
 
-Nhóm dùng **Simplified Git Flow**. `main` chứa bản ổn định; `develop` dùng để tích hợp và kiểm thử. Cả hai tồn tại lâu dài, chỉ nhận thay đổi qua PR. Không dùng nhánh cố định theo tên thành viên.
+Nhóm dùng **Simplified Git Flow** theo [Git Workflow](DEVELOPMENT_STANDARDS.md#git-workflow) — nguồn chuẩn cho branch, commit, merge và branch protection. Tóm tắt: `main` ổn định, `develop` tích hợp; nhánh task tạm `feature/*`, `fix/*`, `refactor/*`, `docs/*`, `test/*`, `hotfix/*`; Squash and Merge vào `develop`, Merge Commit giữa nhánh dài hạn; thành viên không push trực tiếp `main`/`develop`.
 
-| Công việc | Tách từ | Nhánh nguồn PR → nhánh đích | Cách merge |
-|---|---|---|---|
-| Tính năng, sửa lỗi thường, tái cấu trúc, tài liệu, kiểm thử | `develop` | `feature/*`, `fix/*`, `refactor/*`, `docs/*`, `test/*` → `develop` | Squash and Merge |
-| Phát hành thông thường | — | `develop` → `main` | Merge Commit |
-| Ổn định bản phát hành nếu cần | `develop` | `release/v1.0.0` → `main` | Merge Commit, sau đó PR `main` → `develop` |
-| Lỗi khẩn cấp trên bản ổn định | `main` | `hotfix/*` → `main` | Merge Commit, sau đó PR `main` → `develop` |
-| Đồng bộ bản sửa về nhánh tích hợp | — | `main` → `develop` | Merge Commit |
+Phân vai theo tài liệu gốc (`CUSTOMIZATION_GUIDE.md` §3, `REQUIREMENTS.md`): thành viên commit trên fork; **chỉ Leader được ghi/tích hợp vào repo gốc ERP.Core**. Với repo làm việc `matirt25/LTW-T2C1`, chỉ TV1 (Leader) hoặc người được Sadowiz ủy quyền mới merge/push vào nhánh bảo vệ.
 
 Tên nhánh task: `<type>/<issue-id>-<mo-ta-ngan>`; dùng chữ thường không dấu, phân cách bằng `-`. Ví dụ `fix/51-leave-balance`, `docs/62-update-use-case`, `test/73-contract-renewal`. Không đặt `dev-an`, `final-v2`, `code-moi`. Không squash giữa hai nhánh dài hạn. Không tạo tính năng mới trên nhánh release.
 
@@ -81,7 +77,7 @@ git diff --cached
 git commit -m "feat(onboarding): prevent duplicate employee intake"
 ```
 
-Quy ước commit và tiêu đề PR: `<type>(<scope>): <mô tả ngắn>`. Type: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `style`, `build`, `ci`, `chore`. Scope nên gắn nghiệp vụ, ví dụ `fix(leave): prevent duplicate balance deductions`, `docs(employees): update onboarding use case`. Mỗi commit giải quyết một thay đổi có ý nghĩa.
+Quy ước commit và tiêu đề PR theo [Conventional Commits](DEVELOPMENT_STANDARDS.md#conventional-commits). Mỗi commit giải quyết một thay đổi có ý nghĩa.
 
 ### Bước 4 — Đồng bộ trước khi push
 
@@ -164,34 +160,15 @@ Xóa nhánh task local bằng `git branch -d feature/42-employee-onboarding` sau
 
 ## 7. Phân công và phòng tránh conflict
 
-| Khu vực trong Employees | Người cần review |
-|---|---|
-| `App/Services`, `App/Models`, `App/Policies` | Phụ trách nghiệp vụ và quyền liên quan |
-| `Database/Migrations`, `Config`, `Providers`, `Routes` | Trưởng nhóm và người phụ trách tích hợp |
-| `Resources`, `App/Http` | Frontend và backend của luồng |
-| `AI`, `App/Services/AI`, `App/Contracts` | Người phụ trách model và phía gọi API |
-| `Docs`, `AGENT_CONTRACT.md`, `CONTRIBUTING.md` | Người phụ trách tài liệu và trưởng nhóm |
-
-Chỉ định tên reviewer thật trong Issue. Trước khi làm song song, thống nhất input/output, trạng thái lỗi, quyền, phiên bản và cách tương thích ngược. Mỗi file chung có một người điều phối ghi tại một thời điểm. Không sửa migration đã triển khai để giải quyết conflict; tạo migration tiếp theo theo quy trình duyệt. Giữ PR nhỏ, đồng bộ thường xuyên và tránh trộn format diện rộng với sửa nghiệp vụ.
+Phân vai, owner tài liệu và reviewer chính theo [OWNERSHIP.md](OWNERSHIP.md) (Source of Truth). Mỗi vùng code/tài liệu có một owner và reviewer không tự review; xác định reviewer thật trong Issue/PR trước khi làm song song. Trước khi làm song song, thống nhất input/output, trạng thái lỗi, quyền, phiên bản và cách tương thích ngược. Mỗi file chung có một người điều phối ghi tại một thời điểm. Không sửa migration đã triển khai để giải quyết conflict; tạo migration tiếp theo theo quy trình duyệt. Giữ PR nhỏ, đồng bộ thường xuyên và tránh trộn format diện rộng với sửa nghiệp vụ.
 
 ## 8. Quy tắc riêng cho AI coding agent
 
-1. Đọc [AGENT_CONTRACT.md](AGENT_CONTRACT.md) và quy tắc cục bộ nếu có. Nêu task, branch, file dự kiến và phần việc có sẵn cần giữ. Không để nhiều agent cùng đổi branch hoặc ghi vào cùng working tree.
+1. Đọc [AGENTS.md](AGENTS.md) và [quy tắc cục bộ](.agent/RulesForPi.md). Nêu task, branch, file dự kiến và phần việc có sẵn cần giữ. Không để nhiều agent cùng đổi branch hoặc ghi vào cùng working tree.
 2. Chỉ thực hiện thao tác được giao. **Yêu cầu viết code không bao gồm commit; yêu cầu commit không bao gồm push; yêu cầu push không bao gồm tạo PR, merge hoặc xóa nhánh.** Không tự rebase, đổi remote hoặc sửa cấu hình GitHub.
 3. Nếu đang trên nhánh bảo vệ, thiếu `develop`, sai remote, chưa rõ Issue/đích push, có file ngoài phạm vi hoặc kiểm thử thất bại, dừng và báo người giao việc. Không suy đoán quyền từ ví dụ trong file này.
 4. Trước push, xác minh lại URL, nhánh nguồn/đích, SHA, diff và kết quả kiểm thử. Sau push báo repo, nhánh, SHA local/remote, trạng thái PR nếu có và việc còn lại. Không ghi token hoặc dữ liệu cá nhân vào báo cáo.
 
 ## 9. Thiết lập dành cho quản trị viên GitHub
 
-Đây là **checklist cấu hình**, không phải xác nhận GitHub đã bật các quy tắc. Tại **Settings → Rules → Rulesets**, áp dụng cho cả `main` và `develop`:
-
-- [ ] Bắt buộc PR, không push trực tiếp.
-- [ ] Tối thiểu một approval độc lập.
-- [ ] Hủy approval cũ khi có commit mới.
-- [ ] Bắt buộc các status check lint, test, build phù hợp **sau khi CI đã chạy ổn định**.
-- [ ] Yêu cầu nhánh cập nhật với base trước khi merge khi đã có CI phù hợp.
-- [ ] Giải quyết toàn bộ thảo luận review.
-- [ ] Chặn force push.
-- [ ] Chặn xóa nhánh bảo vệ.
-
-Cho phép cả Squash và Merge Commit; không bật yêu cầu lịch sử tuyến tính trên nhánh cần Merge Commit. Khi có danh sách thành viên, quản trị viên có thể đề xuất `.github/CODEOWNERS`, review bắt buộc theo chủ sở hữu và CI tại gốc repo trong một task riêng. File này không tự kích hoạt bất kỳ cấu hình GitHub nào.
+Checklist Branch Protection và quy tắc bảo vệ nhánh nằm tại [Branch Protection](DEVELOPMENT_STANDARDS.md#branch-protection) (Source of Truth). Tài liệu này và GitHub mặc định **không tự bật** các quy tắc; quản trị viên phải cấu hình thủ công sau khi CI ổn định.
