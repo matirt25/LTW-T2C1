@@ -2,7 +2,7 @@
 
 **Phạm vi:** `Modules/Employees/`, bao gồm PHP/Laravel và Python AI.
 
-Đây là **Source of Truth cho các tiêu chuẩn phát triển** của module Employees. [CONTRIBUTING.md](CONTRIBUTING.md) hướng dẫn thao tác; [OWNERSHIP.md](OWNERSHIP.md) quy định owner và reviewer; [AGENTS.md](AGENTS.md) quy định quyền và quy trình dành cho agent.
+Đây là **Source of Truth cho các tiêu chuẩn phát triển** của module Employees. [CONTRIBUTING.md](CONTRIBUTING.md) hướng dẫn thao tác; [GLOSSARY.md](GLOSSARY.md) thống nhất thuật ngữ; [AGENTS.md](AGENTS.md) quy định quyền và quy trình dành cho agent.
 
 Các quy định dưới đây là tiêu chuẩn phải đáp ứng, không phải bằng chứng rằng code, test, CI, cấu hình GitHub hoặc model AI đã được triển khai.
 
@@ -40,7 +40,7 @@ Các quy định dưới đây là tiêu chuẩn phải đáp ứng, không ph�
 - Tránh N+1 bằng `with`/`load`, chỉ chọn cột cần thiết, giới hạn phân trang và không tải toàn bảng lớn vào bộ nhớ.
 - Không lạm dụng `eval`/`exec`, không nuốt exception, không trả thành công khi chưa được bên nhận xác nhận.
 
-Đối chiếu [kiến trúc](Docs/ARCHITECTURE.md), [cấu trúc](Docs/PROJECT_STRUCTURE.md) và [contract](Docs/CONTRACT.md).
+Đối chiếu [kiến trúc](Docs/Architecture/ARCHITECTURE.md), [cấu trúc](Docs/Architecture/PROJECT_STRUCTURE.md) và [contract](Docs/Architecture/CONTRACT.md).
 
 ### Python / AI
 
@@ -58,7 +58,7 @@ Các quy định dưới đây là tiêu chuẩn phải đáp ứng, không ph�
 - Repository làm việc: `https://github.com/matirt25/LTW-T2C1.git` hoặc SSH tương đương.
 - **Tuyệt đối không push tới `ChienNguyensrdn/project-php-hk1-2026` dưới bất kỳ hình thức nào**, kể cả qua alias, SSH hoặc remote khác.
 - Thành viên commit trên fork; **chỉ Leader được ghi/tích hợp vào repo gốc ERP.Core**. Quyền Leader không tạo ngoại lệ cho lệnh cấm push trên.
-- Với repo làm việc của nhóm, chỉ TV1 (Leader) hoặc người được Sadowiz ủy quyền mới được hợp nhất vào nhánh bảo vệ. Thành viên không push trực tiếp `main`/`develop`.
+- Với repo làm việc của nhóm, chỉ người được Sadowiz ủy quyền tích hợp mới được hợp nhất vào nhánh bảo vệ. Thành viên không push trực tiếp `main`/`develop`.
 - Sadowiz phê duyệt quyết định vượt phạm vi hoặc quyền hạn. Không tự commit, push hoặc đổi remote. Agent phải tuân thủ thêm giới hạn Git trong `AGENTS.md`.
 - Gốc Git là `D:\WebEmployees`; không chạy `git init` trong module.
 - Trước thao tác được phép, kiểm tra URL fetch, tất cả URL push, nhánh, thay đổi có sẵn và file staged. Nếu đích không xác định, dừng xác nhận.
@@ -84,7 +84,7 @@ Không squash giữa hai nhánh dài hạn. Không phát triển tính năng m�
 
 ### Quy trình task và Pull Request
 
-1. Nhận Issue, xác định owner, reviewer, mã yêu cầu, acceptance criteria và contract liên quan.
+1. Nhận Issue, xác định người phụ trách và người đánh giá độc lập, mã yêu cầu, acceptance criteria và contract liên quan.
 2. Đồng bộ nguồn bằng `git fetch origin`; tạo nhánh từ `origin/develop` hoặc `origin/main` cho hotfix đã duyệt, sử dụng `git switch --no-track -c` với tên nhánh và nguồn phù hợp.
 3. Commit nhỏ, có ý nghĩa. Trước khi commit kiểm tra `git diff --cached --name-status`, toàn bộ diff, secrets và phạm vi.
 4. Đồng bộ nguồn trước khi mở/cập nhật PR. Rebase nhánh cá nhân chưa công bố; merge nếu là nhánh dùng chung đã công bố. Giải quyết conflict theo nghiệp vụ và kiểm thử lại.
@@ -118,7 +118,7 @@ Quản trị viên phải cấu hình các quy tắc này. Tài liệu không x�
 
 ### Conflict và tình huống khẩn cấp
 
-- Xem file conflict bằng `git diff --name-only --diff-filter=U`. Đọc cả hai phía, không chọn hàng loạt `ours`/`theirs`. Hỏi owner khi xung đột nghiệp vụ/schema.
+- Xem file conflict bằng `git diff --name-only --diff-filter=U`. Đọc cả hai phía, không chọn hàng loạt `ours`/`theirs`. Hỏi người phụ trách khi xung đột nghiệp vụ/schema.
 - Sau khi sửa và kiểm tra, dùng `git add <file>` rồi `git rebase --continue` hoặc `git merge --continue` tương ứng. Chỉ abort thao tác do chính mình khởi tạo.
 - Khi push bị từ chối non-fast-forward, fetch, kiểm tra commit remote, tích hợp và push thường. Không ghi đè mù.
 - Ngoại lệ `--force-with-lease` chỉ dành cho người được ủy quyền riêng trên nhánh cá nhân sau khi xác minh SHA; cấm trên `main`, `develop`, nhánh chung và đối với agent.
@@ -160,7 +160,7 @@ Không có test liên quan bị fail; mọi skip phải có lý do. Báo cáo fi
 
 ## Code Review
 
-Mỗi thay đổi cần ít nhất một reviewer khác tác giả theo [OWNERSHIP.md](OWNERSHIP.md). Tác giả và agent của tác giả không tự approve.
+Chưa phân công cố định theo thành viên. Ghi người phụ trách (owner) và ít nhất một người đánh giá độc lập (reviewer) khác tác giả trong Issue/PR. Nếu chưa có reviewer, giữ PR ở trạng thái chờ review. Tác giả và agent của tác giả không tự approve.
 
 ### Checklist review
 
@@ -182,7 +182,7 @@ Mỗi thay đổi cần ít nhất một reviewer khác tác giả theo [OWNERSH
 - Phân loại `blocking` (phải sửa), `should` (nên sửa), `nit` (tùy chọn). Nêu lý do và đường dẫn/dòng khi có; không chỉ trích cá nhân.
 - Request changes nếu còn lỗi logic, bảo mật, contract hoặc test fail. Chỉ approve khi đáp ứng điều kiện.
 - Kiểm tra lại diff mới sau khi tác giả sửa; approval cũ có thể bị dismiss.
-- Xử lý bất đồng theo `OWNERSHIP.md`; ghi ADR khi cần cho quyết định kiến trúc.
+- Ghi rõ bất đồng trong Issue/PR và xin quyết định của người có thẩm quyền; nếu chưa xác định, hỏi Sadowiz; ghi ADR khi cần cho quyết định kiến trúc.
 
 ## Error Handling
 
@@ -274,7 +274,7 @@ Mặc định từ chối, kiểm tra ở server, tối thiểu hóa dữ liệu
 ### Nguyên tắc
 
 - Chỉ thêm/cập nhật dependency khi cần thiết và chưa có giải pháp phù hợp trong ERP.Core. Ưu tiên thư viện phổ biến, được bảo trì tốt.
-- Không tự nâng phiên bản PHP/Laravel hoặc dependency lớn. Thay đổi cần phê duyệt và cập nhật `Docs/TECH_STACK.md` khi được giao.
+- Không tự nâng phiên bản PHP/Laravel hoặc dependency lớn. Thay đổi cần phê duyệt và cập nhật `Docs/Architecture/TECH_STACK.md` khi được giao.
 - Không commit `vendor`, `node_modules`, secret, dataset hoặc checkpoint. Giữ lockfile phù hợp.
 - Không thêm thư viện gọi API AI/OCR/embedding/rerank bên thứ ba để thay model nội bộ.
 
@@ -283,7 +283,7 @@ Mặc định từ chối, kiểm tra ở server, tối thiểu hóa dữ liệu
 1. Ghi Issue về lý do, chức năng, phương án thay thế, license, phiên bản và tác động bảo mật/hiệu năng.
 2. Kiểm tra tương thích PHP/Laravel/DB, quyền hạn và phạm vi module. Không tự sửa dependency dùng chung.
 3. Khi được duyệt và đúng phạm vi, cập nhật manifest/lockfile tương ứng của Composer hoặc Python; cố định phiên bản phù hợp.
-4. Chạy kiểm tra cú pháp và test liên quan. Ghi lệnh, kết quả, rủi ro và rollback; cập nhật mục này, `Docs/TECH_STACK.md` hoặc `CHANGELOG.md` khi ảnh hưởng và được giao.
+4. Chạy kiểm tra cú pháp và test liên quan. Ghi lệnh, kết quả, rủi ro và rollback; cập nhật mục này, `Docs/Architecture/TECH_STACK.md` hoặc `CHANGELOG.md` khi ảnh hưởng và được giao.
 5. Reviewer kiểm tra tính cần thiết, license, bảo mật và phiên bản trước khi approve.
 
 ### Phiên bản và kiểm tra tối thiểu
@@ -301,7 +301,7 @@ Một task chỉ được coi là hoàn thành khi đáp ứng các điều ki�
 ### Checklist bắt buộc — 11 mục
 
 1. [ ] Đáp ứng toàn bộ acceptance criteria của task.
-2. [ ] Source code tuân thủ Coding Standard hoặc tài liệu tuân thủ chuẩn tàiliệu đã duyệt.
+2. [ ] Source code tuân thủ Coding Standard hoặc tài liệu tuân thủ chuẩn tài liệu đã duyệt.
 3. [ ] Không có thay đổi ngoài phạm vi task.
 4. [ ] Không vi phạm module contract.
 5. [ ] Unit test và integration test liên quan đã pass (hoặc ghi rõ lý do chưa thể chạy và phần còn thiếu).
@@ -314,7 +314,7 @@ Một task chỉ được coi là hoàn thành khi đáp ứng các điều ki�
 
 ### Bổ sung cho tài liệu
 
-- [ ] Đúng owner/reviewer theo `OWNERSHIP.md`; owner không tự review.
+- [ ] Issue/PR ghi rõ người phụ trách và người đánh giá độc lập; không tự duyệt.
 - [ ] Có mục đích, phạm vi, đối tượng đọc, nguồn và liên kết hợp lệ; không còn tên file cũ (`AGENT_CONTRACT`, `ACHITECHTURE`, `YeuCauChucNang`) trong tham chiếu hiện hành.
 - [ ] Không chép lặp quy định thuộc Source of Truth khác; ghi rõ phần đề xuất/chưa triển khai.
 - [ ] Reviewer xác nhận không mâu thuẫn và cập nhật `CHANGELOG.md` nếu cần.

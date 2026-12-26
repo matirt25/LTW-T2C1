@@ -7,8 +7,8 @@
 
 | Thành phần | Vị trí | Trách nhiệm |
 |---|---|---|
-| Entry/guide documents | Root `Modules/Employees/` | README, AGENTS, CONTRIBUTING, OWNERSHIP, GLOSSARY, CHANGELOG, standards, agent rules |
-| Project documents | `Modules/Employees/Docs/` | Scope, roadmap, architecture, contract, data, API, design, ADRs, requirements |
+| Entry/guide documents | Root `Modules/Employees/` | README, AGENTS, CONTRIBUTING, GLOSSARY, CHANGELOG, DEVELOPMENT_STANDARDS, REQUIREMENTS |
+| Project documents | `Modules/Employees/Docs/` | `Architecture/` chứa SPECIFICATION, scope, kiến trúc, dữ liệu, API, design; `Business process/` chứa tài liệu quy trình doanh nghiệp; `adr/` chứa quyết định kiến trúc |
 | HTTP | `App/Http/Controllers`, `Requests`, `Resources` | Tiếp nhận request/response; validation; không nhồi nghiệp vụ |
 | Domain services | `App/Services/...` | Điều phối nghiệp vụ, transaction, idempotency, audit |
 | Models | `App/Models/` | Eloquent, quan hệ, cast; không chứa logic phê duyệt |
@@ -40,7 +40,7 @@ Modules/Employees/
 ├── Config/config.php
 ├── Database/{Migrations,Seeders,Factories}
 ├── Dockers/
-├── Docs/ (governance/project docs)
+├── Docs/{Architecture,Business process,adr}/
 ├── Examples/
 ├── Lang/
 ├── Providers/
@@ -55,4 +55,4 @@ Modules/Employees/
 - Không tự tạo/xóa/đổi tên thư mục ngoài cấu trúc đã duyệt; nếu cần thêm, tạo task riêng có người duyệt.
 - Không đặt code nghiệp vụ trong `Examples/`; giữ `Examples/` làm mẫu tham khảo.
 - Không dùng bảng `training_*` của runtime mẫu làm bảng nghiệp vụ chính thức.
-- Thay đổi cấu trúc ảnh hưởng nhiều owner phải cập nhật `ARCHITECTURE.md`, `PROJECT_STRUCTURE.md`, `OWNERSHIP.md` và thông báo reviewer.
+- Khi thay đổi cấu trúc ảnh hưởng nhiều nhiệm vụ, cập nhật `ARCHITECTURE.md`, `PROJECT_STRUCTURE.md` và thông báo cho người phụ trách, người đánh giá của từng nhiệm vụ.

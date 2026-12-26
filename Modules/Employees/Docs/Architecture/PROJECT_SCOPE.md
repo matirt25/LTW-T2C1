@@ -1,6 +1,6 @@
 # PROJECT_SCOPE — Phạm vi module Employees
 
-**Nguồn nghiệp vụ:** [REQUIREMENTS.md](../REQUIREMENTS.md), [FUNCTION_REQUIREMENTS.md](FUNCTION_REQUIREMENTS.md), [UseCase.svg](UseCase.svg).  
+**Nguồn nghiệp vụ:** [REQUIREMENTS.md](../../REQUIREMENTS.md), [SPECIFICATION.md](SPECIFICATION.md); sơ đồ Use Case sẽ bổ sung sau.  
 **Trạng thái:** Đặc tả phạm vi đã được duyệt theo kế hoạch; code nghiệp vụ chưa triển khai.
 
 ## 1. Mục tiêu
@@ -27,7 +27,7 @@ Quản lý hồ sơ nhân viên, cơ cấu tổ chức, hợp đồng và vòng 
 7. **HR-MF-07 / UC-07 — HR-AI-02:** gợi ý tối đa 5 khóa học theo kỹ năng đã xác nhận, mục tiêu, điều kiện tiên quyết và lịch sử được phép sử dụng.
 8. Tích hợp qua contract/sự kiện với Planning, Timesheets/Project, Documents/Sign theo quyền và chống xử lý trùng.
 
-Ma trận truy vết chi tiết: xem `Docs/FUNCTION_REQUIREMENTS.md` mục 2.
+Ma trận truy vết chi tiết: xem `Docs/Architecture/SPECIFICATION.md` mục 2.
 
 ## 4. Ngoài phạm vi mặc định
 

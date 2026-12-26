@@ -1,8 +1,8 @@
 # Employees — Hướng dẫn làm việc nhóm và push code
 
-Áp dụng cho developer, reviewer, trưởng nhóm và AI agent làm việc trong `Modules/Employees/`. Đây là quy trình chung của nhóm, **không phải lệnh cho phép agent thao tác Git**. Đọc cùng [AGENTS.md](AGENTS.md), [kiến trúc](Docs/ARCHITECTURE.md) và [yêu cầu nghiệp vụ](REQUIREMENTS.md).
+Áp dụng cho developer, reviewer, trưởng nhóm và AI agent làm việc trong `Modules/Employees/`. Đây là quy trình chung của nhóm, **không phải lệnh cho phép agent thao tác Git**. Đọc cùng [AGENTS.md](AGENTS.md), [kiến trúc](Docs/Architecture/ARCHITECTURE.md) và [yêu cầu nghiệp vụ](REQUIREMENTS.md).
 
-> **Nguồn chuẩn (SoT):** [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md#git-workflow) cho quy trình Git; [OWNERSHIP.md](OWNERSHIP.md) cho vai trò và reviewer. Nếu nguồn còn thiếu hoặc khác hướng dẫn bên dưới, hỏi trưởng nhóm trước khi tiếp tục.
+> **Nguồn chuẩn (SoT):** [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md#git-workflow) cho quy trình Git; [Code Review](DEVELOPMENT_STANDARDS.md#code-review) cho việc chọn người đánh giá độc lập. Nếu nguồn còn thiếu hoặc khác hướng dẫn bên dưới, hỏi trưởng nhóm trước khi tiếp tục.
 
 > **Một nhánh cho một task, một PR cho một mục đích.** Push nhánh task lên `matirt25/LTW-T2C1`, sau đó mở Pull Request (PR). Không push trực tiếp vào `main` hoặc `develop`, kể cả khi GitHub chưa chặn.
 
@@ -17,7 +17,7 @@
 
 Nhóm dùng **Simplified Git Flow** theo [Git Workflow](DEVELOPMENT_STANDARDS.md#git-workflow) — nguồn chuẩn cho branch, commit, merge và branch protection. Tóm tắt: `main` ổn định, `develop` tích hợp; nhánh task tạm `feature/*`, `fix/*`, `refactor/*`, `docs/*`, `test/*`, `hotfix/*`; Squash and Merge vào `develop`, Merge Commit giữa nhánh dài hạn; thành viên không push trực tiếp `main`/`develop`.
 
-Phân vai theo tài liệu gốc (`CUSTOMIZATION_GUIDE.md` §3, `REQUIREMENTS.md`): thành viên commit trên fork; **chỉ Leader được ghi/tích hợp vào repo gốc ERP.Core**. Với repo làm việc `matirt25/LTW-T2C1`, chỉ TV1 (Leader) hoặc người được Sadowiz ủy quyền mới merge/push vào nhánh bảo vệ.
+Phân vai theo tài liệu gốc (`CUSTOMIZATION_GUIDE.md` §3, `REQUIREMENTS.md`): thành viên commit trên fork; **chỉ Leader được ghi/tích hợp vào repo gốc ERP.Core**. Với repo làm việc `matirt25/LTW-T2C1`, chỉ người được ủy quyền mới hợp nhất PR vào nhánh bảo vệ. Không mặc định ai đang giữ quyền này.
 
 Tên nhánh task: `<type>/<issue-id>-<mo-ta-ngan>`; dùng chữ thường không dấu, phân cách bằng `-`. Ví dụ `fix/51-leave-balance`, `docs/62-update-use-case`, `test/73-contract-renewal`. Không đặt `dev-an`, `final-v2`, `code-moi`. Không squash giữa hai nhánh dài hạn. Không tạo tính năng mới trên nhánh release.
 
@@ -128,7 +128,7 @@ Hai SHA phải khớp. Push thành công **không có nghĩa PR đã được t�
 - Xem `git status` và `git diff --name-only --diff-filter=U`. Đọc cả hai phía, hỏi người phụ trách nếu xung đột nghiệp vụ hoặc schema. Không chọn hàng loạt `ours`/`theirs`.
 - Sau khi sửa từng file: `git add -- <file-đã-xử-lý>`. Với rebase dùng `git rebase --continue`; với merge dùng `git merge --continue`. Muốn hủy thao tác của chính mình dùng `git rebase --abort` hoặc `git merge --abort` tương ứng. Không hủy thao tác do người khác khởi tạo.
 - Nếu push bị từ chối vì `non-fast-forward`, fetch và đối chiếu nhánh task trên remote. Không tự ghi đè commit mới. Ưu tiên tích hợp thay đổi rồi push thường.
-- Cấm `git push --force`. Chỉ chủ nhánh cá nhân đã công bố, sau khi được đồng ý viết lại lịch sử và kiểm tra SHA remote **trước khi rebase**, mới cân nhắc `--force-with-lease=refs/heads/<nhánh>:<SHA-đã-xác-minh>` cho đúng nhánh đó. Không áp dụng trên nhánh chung, `main` hoặc `develop`. Agent phải có ủy quyền riêng cho thao tác này. Nếu lease thất bại, dừng.
+- Cấm `git push --force`. Chỉ chủ nhánh cá nhân đã công bố, sau khi được đồng ý viết lại lịch sử và kiểm tra SHA remote **trước khi rebase**, mới cân nhắc `--force-with-lease=refs/heads/<nhánh>:<SHA-đã-xác-minh>` cho đúng nhánh đó. Không áp dụng trên nhánh chung, `main` hoặc `develop`. Ngoại lệ này không áp dụng cho agent. Nếu lease thất bại, dừng.
 - Nếu bị chặn bởi bảo vệ nhánh, quyền hoặc CI, xử lý nguyên nhân qua PR. Không đổi remote, tắt bảo vệ hoặc bỏ qua hook để lách lỗi.
 
 ## 5. Pull Request và nghiệm thu
@@ -160,7 +160,7 @@ Xóa nhánh task local bằng `git branch -d feature/42-employee-onboarding` sau
 
 ## 7. Phân công và phòng tránh conflict
 
-Phân vai, owner tài liệu và reviewer chính theo [OWNERSHIP.md](OWNERSHIP.md) (Source of Truth). Mỗi vùng code/tài liệu có một owner và reviewer không tự review; xác định reviewer thật trong Issue/PR trước khi làm song song. Trước khi làm song song, thống nhất input/output, trạng thái lỗi, quyền, phiên bản và cách tương thích ngược. Mỗi file chung có một người điều phối ghi tại một thời điểm. Không sửa migration đã triển khai để giải quyết conflict; tạo migration tiếp theo theo quy trình duyệt. Giữ PR nhỏ, đồng bộ thường xuyên và tránh trộn format diện rộng với sửa nghiệp vụ.
+Chưa phân công thành viên cố định. Khi nhận việc, ghi người phụ trách và người đánh giá độc lập trong Issue/PR theo [Code Review](DEVELOPMENT_STANDARDS.md#code-review). Trước khi làm song song, thống nhất input/output, trạng thái lỗi, quyền, phiên bản và cách tương thích ngược. Mỗi file chung có một người điều phối ghi tại một thời điểm. Không sửa migration đã triển khai để giải quyết conflict; tạo migration tiếp theo theo quy trình duyệt. Giữ PR nhỏ, đồng bộ thường xuyên và tránh trộn format diện rộng với sửa nghiệp vụ.
 
 ## 8. Quy tắc riêng cho AI coding agent
 

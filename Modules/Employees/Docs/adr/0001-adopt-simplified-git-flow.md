@@ -1,8 +1,8 @@
 # ADR-0001: Áp dụng Simplified Git Flow cho module Employees
 
-- **Status:** Accepted (đề xuất đã duyệt theo plan)
+- **Status:** Accepted
 - **Date:** 2026-12-25
-- **Related:** `GIT_WORKFLOW.md`, `CONTRIBUTING.md`, `OWNERSHIP.md`
+- **Related:** `DEVELOPMENT_STANDARDS.md` (Git Workflow), `CONTRIBUTING.md`
 
 ## Context
 
@@ -27,5 +27,5 @@ Dùng **Simplified Git Flow**: `main` là bản ổn định, `develop` là nhá
 ## Consequences
 
 - Cần bảo vệ `main` và `develop`, tách nguồn nhánh rõ ràng.
-- Phải đồng bộ `develop` thường xuyên và xử lý conflict theo `GIT_WORKFLOW.md`.
+- Phải đồng bộ `develop` thường xuyên và xử lý conflict theo `DEVELOPMENT_STANDARDS.md` (Git Workflow).
 - Nếu nhóm chuyển sang phát hành liên tục quy mô nhỏ hơn, có thể xem xét lại quyết định này bằng ADR mới.

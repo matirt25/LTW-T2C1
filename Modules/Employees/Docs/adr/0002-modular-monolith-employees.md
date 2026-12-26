@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (theo kiến trúc dự án và quy tắc `.agent/RulesForPi.md`)
 - **Date:** 2026-12-25
-- **Related:** `Docs/ARCHITECTURE.md`, `Docs/PROJECT_STRUCTURE.md`, `CUSTOMIZATION_GUIDE.md`
+- **Related:** `Docs/Architecture/ARCHITECTURE.md`, `Docs/Architecture/PROJECT_STRUCTURE.md`, `CUSTOMIZATION_GUIDE.md`
 
 ## Context
 

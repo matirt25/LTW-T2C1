@@ -8,9 +8,9 @@
 
 ### Context Router — Tra cứu theo việc
 
-1. Nhận việc: [README](README.md), [owner và reviewer](OWNERSHIP.md), các mục Roles, Permissions và Workflow bên dưới.
-2. Nghiệp vụ: [yêu cầu gốc](REQUIREMENTS.md), [phạm vi](Docs/PROJECT_SCOPE.md); đối chiếu [đặc tả](Docs/FUNCTION_REQUIREMENTS.md) và [Use Case](Docs/UseCase.svg). `Examples/` chỉ minh họa.
-3. Thiết kế: [kiến trúc](Docs/ARCHITECTURE.md), [contract](Docs/CONTRACT.md), [cấu trúc](Docs/PROJECT_STRUCTURE.md); theo việc, tra `Docs/DATA_SCHEMA.md`, `Docs/API.md`, `Docs/DESIGN.md`.
+1. Nhận việc: [README](README.md), [thuật ngữ](GLOSSARY.md), [quy tắc review](DEVELOPMENT_STANDARDS.md#code-review), các mục Roles, Permissions và Workflow bên dưới.
+2. Nghiệp vụ: [yêu cầu gốc](REQUIREMENTS.md), [phạm vi](Docs/Architecture/PROJECT_SCOPE.md); đối chiếu [đặc tả](Docs/Architecture/SPECIFICATION.md); sơ đồ Use Case sẽ được bổ sung sau. `Examples/` chỉ minh họa.
+3. Thiết kế: [kiến trúc](Docs/Architecture/ARCHITECTURE.md), [contract](Docs/Architecture/CONTRACT.md), [cấu trúc](Docs/Architecture/PROJECT_STRUCTURE.md); theo việc, tra `Docs/Architecture/DATA_SCHEMA.md`, `Docs/Architecture/API.md`, `Docs/Architecture/DESIGN.md`.
 4. Thi công: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md) — Coding Standard, Git Workflow, Testing, Security, Definition of Done và các mục chuyên môn liên quan. Đọc file thực tế và thay đổi có sẵn trước khi sửa.
 
 ## Roles — Vai trò và phối hợp
@@ -24,7 +24,7 @@
 | `docs` / `thinking` | Kế hoạch, yêu cầu và nguồn → tài liệu, checklist | Chỉ ghi tài liệu được giao |
 | `scout` / `researcher` | Phạm vi khảo sát → báo cáo dẫn nguồn | Chỉ đọc, không suy diễn |
 
-Xác định owner trước khi sửa. Không đổi vai để vượt quyền, không tự nhận quyền của owner/reviewer. Chia phạm vi ghi rời nhau; khi xung đột, dừng và thống nhất một người ghi mỗi file.
+Chưa phân công cố định. Xác nhận phạm vi và người giao việc theo từng nhiệm vụ trước khi sửa. Không đổi vai để vượt quyền, không tự nhận quyền của owner/reviewer. Chia phạm vi ghi rời nhau; khi xung đột, dừng và thống nhất một người ghi mỗi file.
 
 ## Permissions — Ma trận quyền mặc định
 
@@ -39,11 +39,11 @@ Xác định owner trước khi sửa. Không đổi vai để vượt quyền, 
 | Đọc/ghi DB | Không | Không | Không | DB test cô lập được phép | Không tự chạy trên DB chung |
 | Đọc `.env`, secret, PII thật | Không | Không | Không | Không | Không |
 
-Áp dụng quyền tối thiểu. Ngoài bảng phải xin phê duyệt cụ thể của người có thẩm quyền theo `OWNERSHIP.md`; task cấp dưới không thể bỏ quy tắc bảo mật hoặc cấm Git. Không tự đổi bảo vệ nhánh, bỏ hook/CI, mở PR hoặc xóa nhánh. Quyền commit không bao gồm quyền push. Khi được phép thao tác Git, kiểm tra URL fetch và mọi URL push, nhánh, diff và file staged.
+Áp dụng quyền tối thiểu. Ngoài bảng phải xin phê duyệt cụ thể của người có thẩm quyền đối với nhiệm vụ; nếu chưa rõ, hỏi Sadowiz; task cấp dưới không thể bỏ quy tắc bảo mật hoặc cấm Git. Không tự đổi bảo vệ nhánh, bỏ hook/CI, mở PR hoặc xóa nhánh. Quyền commit không bao gồm quyền push. Khi được phép thao tác Git, kiểm tra URL fetch và mọi URL push, nhánh, diff và file staged.
 
 ## Execution Rules — Giới hạn thay đổi
 
-- Xác nhận file, thay đổi có sẵn, tiêu chí và cách kiểm tra. Gắn mã `HR-FR → HR-MF → HR-RQ → HR-AC` nếu có; không tự đặt mã. Không sửa ERP.Core, module khác, hạ tầng hoặc phụ thuộc chung.
+- Xác nhận file, thay đổi có sẵn, tiêu chí và cách kiểm tra. Gắn mã `HR-FR → HR-MF → RQ → HR-AC` hoặc mã `SYS`, `UI`, `EXT`, `NFR` theo đặc tả nếu có; không tự đặt mã. Không sửa ERP.Core, module khác, hạ tầng hoặc phụ thuộc chung.
 - Không tự dùng API ngoài hoặc thay đổi contract. Trước khi đổi cơ chế nạp module, yêu cầu người phụ trách cung cấp phần hướng dẫn custom liên quan.
 - Không tự tạo, xóa hoặc đổi tên thư mục; không tự sửa tài liệu hay hợp đồng này ngoài phạm vi đã được người dùng duyệt. Không ghi đè thay đổi của người khác. Nếu cần thay đổi cùng file, thống nhất người chịu trách nhiệm trước.
 - Không tự chạy lệnh xóa dữ liệu, reset, clean, migration phá hủy hay thay đổi database dùng chung. Chỉ dùng dữ liệu giả cho thử nghiệm được phép.

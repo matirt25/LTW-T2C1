@@ -1,8 +1,8 @@
-# Employees — Phân hệ Quản trị Nhân sự (ERP.Core)
+# Employees — Quản lý hồ sơ nhân viên và vòng đời làm việc
 
 **Trạng thái:** Khung module và tài liệu thiết kế đã có; nghiệp vụ và AI **chưa được triển khai** trong đợt tài liệu này.
 
-Employees là phân hệ quản trị hồ sơ, cơ cấu công việc, hợp đồng, lịch nghỉ, bàn giao và đề xuất phát triển kỹ năng trong ERP.Core (Laravel modular monolith). Phân hệ chỉ phát triển trong `Modules/Employees/`; không sửa ERP.Core hoặc module khác nếu chưa được duyệt.
+Employees quản lý hồ sơ nhân viên, cơ cấu tổ chức, hợp đồng và vòng đời làm việc; cung cấp thông tin nguồn lực có kiểm soát cho các phân hệ khác. Phạm vi dự án là `Modules/Employees/`. ERP.Core là nền tảng mẫu dùng chung, không phải đối tượng phát triển.
 
 ## 1. Điểm bắt đầu đọc tài liệu
 
@@ -10,18 +10,19 @@ Người mới hoặc AI Agent đọc theo thứ tự:
 
 1. [AGENTS.md](AGENTS.md) — vai trò, quyền, quy trình, quản lý context và bàn giao của agent.
 2. [CONTRIBUTING.md](CONTRIBUTING.md) — quy trình đóng góp của developer.
-3. [OWNERSHIP.md](OWNERSHIP.md) — vai trò, quyền quyết định và reviewer.
+3. [GLOSSARY.md](GLOSSARY.md) — thuật ngữ, mã yêu cầu và quy ước đọc đặc tả.
 4. [REQUIREMENTS.md](REQUIREMENTS.md) — nguồn yêu cầu nghiệp vụ gốc.
-5. [Docs/PROJECT_SCOPE.md](Docs/PROJECT_SCOPE.md) — phạm vi và giới hạn.
-6. [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) và [Docs/PROJECT_STRUCTURE.md](Docs/PROJECT_STRUCTURE.md) — kiến trúc và cấu trúc code.
-7. [Docs/ROADMAP.md](Docs/ROADMAP.md) — lộ trình chức năng, module và tài liệu theo giai đoạn.
-8. [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md) — nguồn chuẩn về code, Git, kiểm thử, review, xử lý lỗi, log, bảo mật, phụ thuộc và điều kiện hoàn thành.
+5. [Docs/Architecture/SPECIFICATION.md](Docs/Architecture/SPECIFICATION.md) — đặc tả tổng hợp yêu cầu chức năng và phi chức năng.
+6. [Docs/Architecture/PROJECT_SCOPE.md](Docs/Architecture/PROJECT_SCOPE.md) — phạm vi và giới hạn.
+7. [Docs/Architecture/ARCHITECTURE.md](Docs/Architecture/ARCHITECTURE.md) và [Docs/Architecture/PROJECT_STRUCTURE.md](Docs/Architecture/PROJECT_STRUCTURE.md) — kiến trúc và cấu trúc code.
+8. [Docs/Architecture/ROADMAP.md](Docs/Architecture/ROADMAP.md) — lộ trình chức năng, module và tài liệu theo giai đoạn.
+9. [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md) — nguồn chuẩn về code, Git, kiểm thử, review, xử lý lỗi, log, bảo mật, phụ thuộc và điều kiện hoàn thành.
 
-Tài liệu đặc thù của dự án nằm trong [Docs/](Docs/); tài liệu hướng dẫn chung nằm tại thư mục gốc `Modules/Employees/`.
+Tài liệu đặc thù của dự án nằm trong `Docs/Architecture/`, `Docs/Business process/` (quy trình doanh nghiệp tham khảo) và `Docs/adr/`; tài liệu hướng dẫn chung nằm tại thư mục gốc `Modules/Employees/`.
 
 ## 2. Phạm vi nghiệp vụ tóm tắt
 
-Năm luồng nghiệp vụ nền (xem [Docs/FUNCTION_REQUIREMENTS.md](Docs/FUNCTION_REQUIREMENTS.md)):
+Năm luồng nghiệp vụ nền (xem [Docs/Architecture/SPECIFICATION.md](Docs/Architecture/SPECIFICATION.md)):
 
 | Use Case | Luồng | Mã yêu cầu |
 |---|---|---|
@@ -42,13 +43,13 @@ Chi tiết điều kiện dữ liệu, metric, baseline, ablation và cổng G0�
 
 ```text
 Modules/Employees/
-├── README.md, AGENTS.md, CONTRIBUTING.md, OWNERSHIP.md, GLOSSARY.md, CHANGELOG.md
+├── README.md, AGENTS.md, CONTRIBUTING.md, GLOSSARY.md, CHANGELOG.md
 ├── DEVELOPMENT_STANDARDS.md, REQUIREMENTS.md
 ├── Config/, Providers/, Routes/, Database/, Resources/, App/, AI/, Tests/, Examples/
-└── Docs/                    # tài liệu thuộc dự án: scope, architecture, contract, data, API, design, roadmap, ADR
+└── Docs/                    # Architecture/ (spec, scope, kiến trúc, dữ liệu, API, design), Business process/, adr/
 ```
 
-Quy ước đầy đủ: [Docs/PROJECT_STRUCTURE.md](Docs/PROJECT_STRUCTURE.md).
+Quy ước đầy đủ: [Docs/Architecture/PROJECT_STRUCTURE.md](Docs/Architecture/PROJECT_STRUCTURE.md).
 
 ## 4. Chạy dự án
 
