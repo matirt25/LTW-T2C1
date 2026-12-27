@@ -42,8 +42,8 @@ final class LeaveDraftService
         if (($input['intent'] ?? null) === 'submit') {
             $fingerprint['intent'] = 'submit';
         }
-        if (isset($input['terms']) || isset($input['request_reason'])) {
-            $fingerprint['details'] = $input['terms'] ?? $input['request_reason'];
+        if (isset($input['request_reason'])) {
+            $fingerprint['details'] = $input['request_reason'];
         }
         ksort($fingerprint);
         $hash = hash('sha256', json_encode([$employee, $fingerprint], JSON_THROW_ON_ERROR));

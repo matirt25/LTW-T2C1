@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Employees\App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Modules\Employees\App\Http\WorkflowResponses;
 use Illuminate\Support\Facades\DB;
 use Modules\Employees\App\Http\Requests\LeaveWorkflowRequest;
 use Modules\Employees\App\Models\LeaveRequest;
@@ -21,7 +22,8 @@ final class LeaveController
         $user = $request->user();
         $visible = $this->policy->visible($user)->select('id');
         $query = LeaveRequest::whereIn('employee_id', $visible)->with('employee:id,full_name,employee_code');
-        $filter = $request->validate(['q' => 'nullable|string|max:100', 'status' => 'nullable|string|max:40']);
+        $filter = $request->validate(['q' => 'nullable|string|max:100', 'status' => 'nullable|string|max:40',
+            'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
         if (!empty($filter['q'])) {
             $query->whereHas('employee', fn ($q) => $q->where(fn ($q) => $q
                 ->where('full_name','like','%'.$filter['q'].'%')->orWhere('employee_code', $filter['q'])));
@@ -29,10 +31,10 @@ final class LeaveController
         if (!empty($filter['status'])) {
             $query->where('status', $filter['status']);
         }
-        $records = $query->latest('updated_at')->orderBy('id')->paginate(15)->withQueryString();
+        $records = $query->latest('updated_at')->orderBy('id')->paginate((int) ($filter['per_page'] ?? 15))->withQueryString();
         if ($request->expectsJson()) {
-            return $this->json($records->getCollection()->map(fn ($item) => $this->summary($item)),
-                ['page' => $records->currentPage(), 'total' => $records->total()]);
+            return WorkflowResponses::success($records->getCollection()->map(fn ($item) => $this->summary($item)),
+                ['page' => $records->currentPage(), 'per_page' => $records->perPage(), 'total' => $records->total()]);
         }
         $options = DB::table('hr_leave_policies')->where('approved', true)->get();
         $alerts = DB::table('hr_leave_audits')->where('notify_user_id', $user->id)
@@ -69,7 +71,7 @@ final class LeaveController
             ->whereIn('status', ['approved','cancellation_requested'])
             ->where('starts_at', '<', $end)->where('ends_at', '>', $start)
             ->orderBy('starts_at')->get(['starts_at','ends_at','version']);
-        return $this->json(['has_approved_leave' => $intervals->isNotEmpty(),
+        return WorkflowResponses::success(['has_approved_leave' => $intervals->isNotEmpty(),
             'timezone' => 'UTC', 'intervals' => $intervals]);
     }
 
@@ -81,7 +83,7 @@ final class LeaveController
         $sync = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', 'leave:'.$record.':%')
             ->orderByDesc('source_version')->get(['target_module','status','status_reason','source_version']);
         if ($request->expectsJson()) {
-            return $this->json($this->summary($item) + ['actions' => $actions, 'sync' => $sync]);
+            return WorkflowResponses::success($this->summary($item) + ['actions' => $actions, 'sync' => $sync]);
         }
         $entries = DB::table('hr_leave_transactions')->where('request_id', $record)
             ->orderBy('created_at')->orderBy('reason_code')->get();
@@ -119,7 +121,7 @@ final class LeaveController
             'pending_approval' => 'Đã gửi đơn cho quản lý duyệt.',
             default => 'Đã lưu hồ sơ.',
         };
-        return $request->expectsJson() ? $this->json($this->summary($item))
+        return $request->expectsJson() ? WorkflowResponses::success($this->summary($item))
             : redirect()->route('modules.employees.leaves.show', $item->id)->with('success', $message);
     }
 
@@ -128,12 +130,5 @@ final class LeaveController
         return $item->only(['id','employee_id','type_code','version','status',
             'starts_at','ends_at','timezone','charged_minutes','shift_conflict','approver_id'])
             + ['charged_days' => LeaveDays::fromLedger($item->charged_minutes)];
-    }
-
-    private function json(mixed $data, array $meta = [])
-    {
-        return response()->json(['data' => $data, 'meta' => $meta + [
-            'request_id' => (string) \Illuminate\Support\Str::uuid(), 'version' => '1.0.0',
-        ]]);
     }
 }

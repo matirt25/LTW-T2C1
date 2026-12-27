@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Employees\App\Services\Leave;
 
 use App\Models\User;
+use Modules\Employees\App\Services\EmployeeHandoff;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -231,31 +232,13 @@ final class LeaveWorkflow
         ]);
     }
 
-    // Transactional outbox. Consumers only see committed records and must acknowledge separately.
     private function handoff(LeaveRequest $item, User $actor, string $action): void
     {
-        $event = (string) Str::uuid();
-        $target = 'Planning';
-        $type = 'employee.availability.changed';
-        $item->planning_event_id = $event;
-        $payload = [
+        $item->planning_event_id = EmployeeHandoff::queue($item, $actor, 'Planning', 'employee.availability.changed', [
             'effective_from' => str_replace(' ', 'T', $item->starts_at).'Z',
             'effective_to' => str_replace(' ', 'T', $item->ends_at).'Z',
             'availability' => $action === 'approve' ? 'leave_approved' : 'leave_cancelled',
             'published_shift_conflict' => (bool) $item->shift_conflict,
-        ];
-        DB::table('emp_integration_handoffs')->insert([
-            'id' => Str::uuid(), 'event_id' => $event, 'source_employee_id' => $item->employee_id,
-            'source_version' => $item->version, 'requested_by' => $actor->id, 'target_module' => $target,
-            'handoff_type' => $type, 'status' => 'pending', 'status_reason' => 'Chờ đối soát với '.$target,
-            'idempotency_key' => 'leave:'.$item->id.':'.$item->version,
-            'payload' => json_encode([
-                'contract_version' => '1.0.0', 'event_id' => $event, 'source' => 'employees',
-                'target' => strtolower($target), 'event_type' => $type, 'occurred_at' => now()->toAtomString(),
-                'requirement' => 'HR-MF-04', 'source_id' => $item->id,
-                'payload' => $payload + ['employee_id' => $item->employee_id, 'source_version' => $item->version],
-            ], JSON_THROW_ON_ERROR),
-            'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 }

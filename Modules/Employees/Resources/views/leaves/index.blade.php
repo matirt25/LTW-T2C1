@@ -5,8 +5,8 @@
 @php
     $labels = ['draft' => 'Bản nháp', 'pending_approval' => 'Chờ duyệt', 'approved' => 'Đã duyệt', 'rejected' => 'Từ chối', 'cancellation_requested' => 'Chờ đối soát hủy', 'cancelled' => 'Đã hủy'];
     $verbs = ['create'=>'Tạo bản nháp','submit'=>'Gửi duyệt','approve'=>'Phê duyệt','reject'=>'Từ chối',
-        'sign'=>'Ghi nhận bản ký','renew'=>'Gia hạn','withdraw'=>'Rút đơn','cancel'=>'Đề nghị hủy',
-        'refund'=>'Duyệt hủy và hoàn phép','retain'=>'Giữ đơn đã duyệt','reminder'=>'Sắp hết hạn','effective_date'=>'Cập nhật hiệu lực'];
+        'withdraw'=>'Rút đơn','cancel'=>'Đề nghị hủy',
+        'refund'=>'Duyệt hủy và hoàn phép','retain'=>'Giữ đơn đã duyệt'];
 @endphp
 @include('employees::layouts.leave-flow')
 <section class="hr-flow">

@@ -119,6 +119,12 @@ try {
     verify($days->ends_at === '2031-02-02 17:00:00'
         && str_contains(callHr($owner,'',null,200,[],true), '31/01/2031 – 02/02/2031'), 'inclusive across months');
     callHr($owner,'');
+    $page = callHr($owner, '?per_page=1');
+    verify($page['meta']['per_page'] === 1 && Str::isUuid($page['meta']['request_id'])
+        && $page['meta']['version'] === '1.0.0', 'response metadata and page size');
+    $limit = callHr($owner, '?per_page=101', null, 422);
+    verify(isset($limit['error']['fields']['per_page']) && !$limit['error']['retryable']
+        && Str::isUuid($limit['error']['trace_id']), 'invalid page size and error contract');
     $invalid = callHr($owner,'',[],422);
     verify(isset($invalid['error']['trace_id'], $invalid['error']['fields']['employee_id']), 'validation envelope');
     callHr($other,'',$payload,403);
@@ -161,6 +167,23 @@ try {
     callHr($boss,"/$id/refund",$refund);
     callHr($boss,"/$id/refund",$refund);
     verify(!callHr($boss,$range)['data']['has_approved_leave'], 'absence released after reconciliation');
+    $handoffs = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', "leave:$id:%")
+        ->orderBy('source_version')->get();
+    verify($handoffs->count() === 2, 'one approval and one refund event despite retries');
+    foreach ($handoffs as $n => $entry) {
+        $body = json_decode($entry->payload, true, 512, JSON_THROW_ON_ERROR);
+        $change = $body['payload'];
+        verify($body['contract_version'] === '1.0.0' && $entry->status === 'pending'
+            && $body['event_id'] === $entry->event_id && $body['source'] === 'employees'
+            && $body['target'] === 'planning' && $body['event_type'] === 'employee.availability.changed'
+            && $body['source_id'] === $id && !empty($body['occurred_at']), 'Planning event envelope');
+        verify($change['employee_id'] === $employee && $change['source_version'] === $entry->source_version
+            && $change['availability'] === ['leave_approved','leave_cancelled'][$n]
+            && $change['effective_from'] === '2031-01-01T02:00:00Z' && $change['effective_to'] === '2031-01-01T05:00:00Z'
+            && $change['published_shift_conflict'] === true
+            && !array_intersect(['reason','request_reason','balance_id','remaining_minutes'], array_keys($change)),
+            'Planning receives exact UTC interval and conflict without private fields');
+    }
     $second = callHr($owner,'',['key'=>$key()]+$payload)['data']['id'];
     callHr($owner,"/$second/submit",$decision(1));
     callHr($boss,"/$second/reject",['version'=>2,'key'=>$key()],422);
