@@ -1,12 +1,13 @@
 # DATA_SCHEMA — Cấu trúc dữ liệu và quy tắc validation
 
-**Trạng thái:** Schema logic đề xuất cho thiết kế; chưa có migration/model triển khai. Tên bảng/vật lý xem [DATABASE.md](DATABASE.md).
+**Trạng thái:** Schema logic đã được triển khai theo contract 2.0.0 trong source/worktree cho HR-FR-01…HR-FR-04; migration và dữ liệu cũ cần kiểm chứng trên DB cô lập. Tên bảng/vật lý xem [DATABASE.md](DATABASE.md).
 
 ## 1. Quy tắc chung
 
-- ID nghiệp vụ dùng chuỗi ổn định (`EMP-00001` hoặc UUID) và không tái sử dụng; khóa nội bộ dùng ID kỹ thuật.
+- ID nghiệp vụ dùng chuỗi ổn định (`EMP-00001` hoặc UUID) và không tái sử dụng; khóa nội bộ dùng ID kỹ thuật. Trong dữ liệu trao đổi liên module, `employee_id` là **UUID** của `emp_employees.id`, không dùng `employee_code`.
 - Mọi dữ liệu nhạy cảm (liên hệ, giấy tờ, CV, hợp đồng) có phân quyền trường; không trả về client nếu không cần.
-- Ngày hiệu lực dùng ngày/ISO-8601 có timezone khi cần; không lưu thời gian hiệu lực dạng chuỗi tự do.
+- **Kiểu thời gian:** trường ngày hiệu lực (`start_date`, `effective_date`, `effective_from`, `effective_to` khi tính theo ngày) lưu và trao đổi dạng `YYYY-MM-DD`; trường thời điểm (`occurred_at`, `starts_at`, `ends_at`, `approved_at`, `activated_at`) dùng ISO-8601 UTC (`...Z`). Không lưu thời gian hiệu lực dạng chuỗi tự do, không trộn ngày và thời điểm trong cùng một trường.
+- `source_version` là số nguyên (integer), tăng theo phiên bản bản ghi nguồn; dùng cho chống trùng và kiểm tra phiên bản.
 - Validation ở server là bắt buộc; client chỉ hỗ trợ nhập liệu.
 - Trạng thái lưu dạng chuỗi chuẩn trong code (Enum), không dùng ENUM DB đặc thù.
 
@@ -29,11 +30,16 @@
 ### 2.2. Onboarding
 
 `hr_onboardings`: `employee_ref`, `status` (`draft`, `waiting_documents`, `pending_approval`, `active`, `rejected`), `start_date`, `request_id` (idempotency), `approved_by`, `approved_at`, `version`.
+
 `hr_onboarding_tasks`: loại giấy tờ/việc, `required`, trạng thái, tài liệu tham chiếu, người xác nhận. Không suy diễn đủ hồ sơ chỉ vì người dùng gửi đủ trường schema.
+
+**Duyệt sớm (đã triển khai trong source — HR-FR-01):** duyệt trước `start_date` tách làm hai mốc dữ liệu: (a) ghi quyết định duyệt (`approved_by`, `approved_at`, giai đoạn tiếp nhận `approved`) nhưng **giữ trạng thái nhân viên `pending_onboarding`**, `activated_at` còn trống; (b) chỉ khi tới `start_date` (ngày chính thức vào làm đã đăng ký) mới chuyển `active`, đặt `activated_at` và mới tạo handoff cấp quyền. Không cấp tài khoản/quyền sớm và không đặt `activated_at` theo thời điểm duyệt. Source đã tách duyệt và kích hoạt theo `start_date` (chờ kiểm chứng runtime).
 
 ### 2.3. Transfer
 
 `hr_transfers`: `employee_id`, `change_type`, `before`/`after` (snapshot có kiểm soát), `effective_from`, `reason`, `status` (`proposed`, `approved`, `rejected`, `applied`, `cancelled`), `approval_id`, `version`. Chặn chồng lấn; hồi tố cần duyệt và đối soát; lưu lý do từ chối/hủy.
+
+**Không áp dụng sớm (đã triển khai trong source — HR-FR-02):** `effective_from` là ngày hiệu lực dạng `YYYY-MM-DD`; bản ghi ở trạng thái `approved` **chưa** thay đổi phân công, quyền hay báo cáo hiện tại. Chỉ tại mốc `effective_from` mới ghi lịch sử phân công mới, chuyển `applied` và tạo bản ghi tích hợp theo contract 2.0.0. Không có cờ "áp dụng sớm" và không suy ra hiệu lực từ thời điểm duyệt.
 
 ### 2.4. Contract
 
@@ -43,8 +49,11 @@
 ### 2.5. Leave
 
 `hr_leave_requests`: `employee_id`, `leave_type_id`, `start_at`, `end_at`, `timezone`, `status` (`draft`, `pending`, `approved`, `rejected`, `cancelled`, `expired`), `approver_id`, `reason`, `idempotency_key`, `version`.
+
 `hr_leave_balances`: `employee_id`, `leave_type_id`, `period`, `entitled`, `used`, `pending`, `version`.
 `hr_leave_transactions`: `request_id`, `delta`, `reason_code`, `idempotency_key` unique; ghi sau khi quyết định được lưu. Kiểm tra trùng lịch, số dư, phiên bản trong transaction; cập nhật khả dụng sau commit.
+
+**Giữ người duyệt gốc (đã triển khai trong source — HR-FR-04):** `approver_id` là người duyệt được gán khi đơn được gửi và **không bị ghi đè** khi đơn còn chờ hoặc khi hủy, chừng nào người đó vẫn `active` cùng công ty và còn quyền duyệt. Nếu người đó mất quyền (không còn `active`/không còn quyền duyệt/khác công ty), hệ thống **không tự chọn người thay thế**: đơn chuyển sang chờ HR đối soát (ghi nhận lý do, giữ nguyên `approver_id` cũ) cho tới khi HR chỉ định người xử lý. Source đã giữ `approver_id` gốc và đánh dấu chờ HR đối soát khi người duyệt mất quyền (chờ kiểm chứng runtime).
 
 ### 2.6. Offboarding
 
@@ -65,6 +74,29 @@
 | `hr_recommendation_feedback` | lựa chọn/từ chối/đánh giá; không suy diễn thiếu click là thiếu năng lực |
 | `hr_ai_runs` | `request_id`, model, input snapshot hash, trạng thái, lỗi, checksum; phục vụ audit/retry |
 | `hr_consents` | phạm vi dữ liệu, mục đích, thời điểm cấp/rút, phiên bản; kiểm tra trước khi chạy/công bố |
+
+### 2.8. Bản ghi tích hợp (`emp_integration_handoffs`) — contract 2.0.0
+
+| Trường logic | Kiểu | Quy tắc |
+|---|---|---|
+| `event_id` | UUID (duy nhất) | Sinh một lần khi tạo; **giữ nguyên** khi gửi lại và khi chuyển đổi dữ liệu cũ |
+| `contract_version` | string | `2.0.0`; bản ghi cũ `1.0.0` hoặc chưa có envelope được chuyển theo [CONTRACT](CONTRACT.md) §6 |
+| `source` | string | `employees` |
+| `target_module` | string | Chữ thường (`planning`, `timesheets`, `project`, `documents`, `sign`, `identityaccess`) |
+| `handoff_type` / `event_type` | string | Giữ nguyên giá trị đang dùng, không đổi tên trong đợt chuyển 2.0.0 |
+| `occurred_at` | ISO-8601 UTC | Thời điểm nghiệp vụ phát sinh, không phải thời điểm gửi lại |
+| `requirement` | string | `HR-MF-01`…`HR-MF-05` |
+| `source_id` | UUID | ID bản ghi nghiệp vụ nguồn |
+| `payload` | JSON | Chứa envelope 2.0.0 + `employee_id` (UUID) + `source_version` (integer) + trường riêng từng loại sự kiện |
+| `idempotency_key` | string (duy nhất) | Chỉ dẫn xuất từ bộ (nguồn, `source_id`, `source_version`, đích, loại sự kiện); xem CONTRACT §2.2 |
+| `status` | enum | `pending`, `dispatched`, `confirmed`, `failed`; chỉ consumer xác nhận mới đặt `confirmed` |
+| `status_reason` | string | Lý do chờ/thất bại để đối soát; không chứa PII |
+
+Ràng buộc: `event_id` duy nhất; `idempotency_key` duy nhất; bản ghi `confirmed` là lịch sử đối soát và **không bị sửa** bởi lệnh chuyển đổi. Không xóa cứng bản ghi tích hợp khi chưa có chính sách lưu trữ được duyệt.
+
+### 2.9. Chuyển đổi dữ liệu cũ
+
+Chuyển đổi chỉ thực hiện qua lệnh có kiểm soát: mặc định dry-run, chỉ ghi khi có cờ `--apply`, giữ `event_id`, không sửa bản ghi đã hoàn tất (chi tiết: [CONTRACT](CONTRACT.md) §6). Vì vậy schema phải đọc được cả bản ghi 1.0.0/payload phẳng và bản ghi 2.0.0 trong giai đoạn chuyển; không thêm cột bắt buộc (`NOT NULL`) áp lên bản ghi đã `confirmed`.
 
 ## 3. Quy tắc chống rò rỉ và toàn vẹn
 

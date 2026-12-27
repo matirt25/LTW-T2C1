@@ -1,8 +1,8 @@
 # Employees — SPECIFICATION (Đặc tả phần mềm)
 
-**Trạng thái:** Bản đặc tả tổng hợp đề xuất để duyệt và thiết kế kiểm thử; không phải báo cáo tính năng đã triển khai.  
+**Trạng thái:** Bản đặc tả tổng hợp đề xuất để duyệt và thiết kế kiểm thử; source FR01–FR04 đã cập nhật contract 2.0.0 trong worktree nhưng chưa kiểm chứng runtime.  
 **Phạm vi:** `Modules/Employees` — đặc tả yêu cầu chức năng và yêu cầu phi chức năng.  
-**Phiên bản:** 0.2 (hợp nhất SRS và NFR).  
+**Phiên bản:** 0.3 (hợp nhất SRS và NFR; bổ sung quyết định contract 2.0.0 và quy tắc HR-FR-01/02/04).  
 **Ngày lập:** 2026-12-26.  
 **Nguồn hợp nhất:** hai tài liệu yêu cầu chức năng và yêu cầu phi chức năng trước đây của module (đã gộp vào tài liệu này).  
 **Tài liệu nghiệp vụ tham chiếu:** `Docs/Business process/mtg_adhoc_wg_ar3-06.pdf` — xem mục 12.  
@@ -14,6 +14,7 @@
 |---|---|---|---|
 | 0.1 (dự thảo) | Trợ lý AI biên soạn; người phụ trách chưa xác nhận | Chờ chủ nghiệp vụ và phụ trách kỹ thuật | Kế thừa bảy UC và ma trận; bổ sung ranh giới Core, giao diện, dữ liệu, nghiệm thu và đề xuất mở rộng. |
 | 0.2 (tổng hợp) | Trợ lý AI biên soạn; người phụ trách chưa xác nhận | Chờ chủ nghiệp vụ và phụ trách kỹ thuật | Hợp nhất SRS và yêu cầu phi chức năng vào một tài liệu duy nhất; bổ sung tham chiếu quy trình doanh nghiệp; bỏ liên kết ảnh Use Case tạm thời. |
+| 0.3 (quyết định thiết kế) | Trợ lý AI biên soạn; người phụ trách chưa xác nhận | Chờ chủ nghiệp vụ và phụ trách kỹ thuật | Chốt `contract_version` 2.0.0 cho HR-FR-01…HR-FR-04 (envelope chung, idempotency theo nguồn–version–đích–loại, ngày `YYYY-MM-DD`/thời điểm ISO UTC, lệnh dry-run chuyển đổi handoff cũ); HR-FR-01 duyệt sớm giữ `pending_onboarding` + giai đoạn `approved` và kích hoạt đúng `start_date`; HR-FR-02 không áp dụng sớm; HR-FR-04 giữ `approver_id` gốc. Đây là chuẩn **cần triển khai**, chưa có bằng chứng triển khai. |
 
 **Trạng thái:** Bản đặc tả đề xuất để duyệt và thiết kế kiểm thử, không phải báo cáo tính năng đã triển khai. Căn cứ: [yêu cầu Employees](../../REQUIREMENTS.md) mục 3–9, 12–13, [chuẩn AI](../../../../AI_REQUIREMENTS_STANDARD.md) và [hướng dẫn mở rộng](../../../../CUSTOMIZATION_GUIDE.md). Khi có khác biệt, đối chiếu yêu cầu nguồn trước khi triển khai.
 
@@ -60,7 +61,7 @@ Employees quản lý hồ sơ, cơ cấu công việc, hợp đồng, lịch ngh
 
 ### 2.1. Truy vết dữ liệu và giao diện tích hợp
 
-Đọc từng dòng cùng [DATA_SCHEMA](DATA_SCHEMA.md) §2, [DATABASE](DATABASE.md) §2–3, [API](API.md) §2 và [CONTRACT](CONTRACT.md). Đây là liên kết thiết kế **đề xuất**, không phải danh sách endpoint đã đăng ký. Mọi dòng áp dụng contract §1, §4–5; ca chưa có contract riêng phải chốt với bên nhận.
+Đọc từng dòng cùng [DATA_SCHEMA](DATA_SCHEMA.md) §2, [DATABASE](DATABASE.md) §2–3, [API](API.md) §2 và [CONTRACT](CONTRACT.md). Đây là liên kết thiết kế **đề xuất**, không phải danh sách endpoint đã đăng ký. Mọi dòng áp dụng contract 2.0.0 §1–§6; ca chưa có contract riêng phải chốt với bên nhận.
 
 | UC | Schema / dữ liệu | Nhóm API | Contract/đích kiểm tra |
 |---|---|---|---|
@@ -86,13 +87,15 @@ Sau bước chọn dữ liệu của từng UC, máy chủ tính đặc trưng t
 
 1. HR nhập định danh, liên hệ, công ty, phòng ban, chức danh, quản lý và ngày bắt đầu. Máy chủ kiểm tra trùng định danh.
 2. Đối chiếu giấy tờ theo danh mục được duyệt. Chỉ trình xác nhận khi đủ hồ sơ.
-3. Ghi nhận quyết định, kích hoạt đúng mốc và chuyển yêu cầu cấp quyền tới quy trình phụ trách. Không tự cấp tài khoản từ checklist.
+3. Ghi nhận quyết định duyệt. Nếu chưa tới `start_date`, hồ sơ giữ `pending_onboarding` với giai đoạn tiếp nhận `approved`; chỉ tại `start_date` mới kích hoạt `active` và chuyển yêu cầu cấp quyền tới quy trình phụ trách. Không tự cấp tài khoản từ checklist.
 
 **Ngoại lệ:** Thiếu giấy tờ thì giữ chờ tiếp nhận; trùng định danh thì yêu cầu đối chiếu. Không chuyển CV sang AI khi chưa có sự đồng ý.
 
 **Hậu điều kiện:** Có hồ sơ hợp lệ và mốc bắt đầu làm việc; yêu cầu cấp quyền được theo dõi riêng.
 
 **HR-AC-01:** Gửi lại cùng yêu cầu chỉ có một hồ sơ nhân viên. Nhân viên chỉ tự xem các trường được phép, kể cả qua URL trực tiếp.
+
+**Duyệt sớm (đã triển khai trong source, chờ kiểm chứng runtime):** duyệt trước `start_date` **không** kích hoạt sớm — nhân viên ở `pending_onboarding` + giai đoạn tiếp nhận `approved`, `activated_at` còn trống; khi tới `start_date` (ngày chính thức vào làm đã đăng ký) hệ thống tự động kích hoạt `active` và chỉ lúc đó mới phát handoff cấp quyền. Không cấp tài khoản hoặc quyền trước mốc này. Source đã tách duyệt và kích hoạt theo `start_date`.
 
 ### UC-02 — Điều chuyển hoặc thay đổi công việc
 
@@ -107,6 +110,8 @@ Sau bước chọn dữ liệu của từng UC, máy chủ tính đặc trưng t
 **Hậu điều kiện:** Tra cứu được phân công trước/sau, quyết định và thời điểm hiệu lực.
 
 **HR-AC-02:** Nếu điều chuyển có hiệu lực 01/10, báo cáo 30/09 vẫn trả cơ cấu cũ; từ 01/10 trả cơ cấu mới. Không cấp quyền cho quản lý mới sớm.
+
+**Không áp dụng sớm (quyết định thiết kế, cần triển khai):** quyết định đã duyệt chỉ được áp dụng tại `effective_date`; không có thao tác, cờ hay cấu hình cho phép áp dụng sớm kể cả theo yêu cầu người duyệt. Trước mốc, phân công, quyền và báo cáo giữ nguyên; sự kiện liên module chỉ phát tại mốc áp dụng. Cơ chế hiện có: `employees:apply-due-movements` (`App/Console/ApplyDueEmployeeMovementsCommand.php:13`).
 
 ### UC-03 — Lập và gia hạn hợp đồng
 
@@ -135,6 +140,8 @@ Sau bước chọn dữ liệu của từng UC, máy chủ tính đặc trưng t
 **Hậu điều kiện:** Lịch nguồn lực phản ánh khoảng nghỉ được duyệt; hiển thị riêng trạng thái đồng bộ.
 
 **HR-AC-04:** Trong khoảng nghỉ đã duyệt, nhân viên không còn được xem là hoàn toàn khả dụng. Gửi lại quyết định không trừ phép lần hai.
+
+**Giữ người duyệt gốc (đã triển khai trong source, chờ kiểm chứng runtime):** đơn đang chờ hoặc đang hủy giữ nguyên `approver_id` ban đầu chừng nào người đó còn `active` cùng công ty và còn quyền duyệt; không tự gán lại theo quản lý hiện tại. Nếu người đó mất quyền, đơn **không** tự chọn người thay thế: chờ HR đối soát, giữ `approver_id` cũ kèm lý do cho tới khi HR chỉ định người xử lý. Source đã giữ `approver_id` gốc và có trạng thái chờ HR đối soát; HR có thể chỉ định lại người duyệt qua hành động `reassign`.
 
 ### UC-05 — Nghỉ việc và bàn giao
 
@@ -181,9 +188,9 @@ Sau bước chọn dữ liệu của từng UC, máy chủ tính đặc trưng t
 ## 4. Quy tắc dùng chung và tích hợp
 
 - **Quyền:** Máy chủ kiểm tra trạng thái module, quyền thao tác, đơn vị, hồ sơ và trường nhạy cảm trên màn hình, URL, tải file, xuất báo cáo và job. Tắt module phải chặn truy cập mới; job đang chạy vẫn phải truy vết được.
-- **Trạng thái:** Nhân viên: chờ tiếp nhận → đang làm → tạm ngưng/đã nghỉ. Hợp đồng: nháp → chờ duyệt → hiệu lực → hết hạn/chấm dứt; theo dõi ký riêng. Biến động: đề nghị → duyệt/từ chối; chỉ bản đã duyệt mới được áp dụng.
+- **Trạng thái:** Nhân viên: chờ tiếp nhận → đang làm → tạm ngưng/đã nghỉ; duyệt sớm giữ chờ tiếp nhận (giai đoạn `approved`) cho tới `start_date` mới thành đang làm. Hợp đồng: nháp → chờ duyệt → hiệu lực → hết hạn/chấm dứt; theo dõi ký riêng. Biến động: đề nghị → duyệt/từ chối; chỉ bản đã duyệt mới được áp dụng, và chỉ tại `effective_date`.
 - **Toàn vẹn:** Cùng mã yêu cầu và nội dung không tạo hiệu ứng lần hai; cùng mã khác nội dung phải bị từ chối. Kiểm tra phiên bản khi duyệt, không ghi đè khi hai người thao tác. Lưu người thực hiện, thời điểm, lý do, bản trước/sau và liên kết bản gốc khi hủy hoặc điều chỉnh.
-- **Trao đổi:** Planning chỉ nhận ngày hiệu lực và khả dụng; Timesheets/Project nhận mã nhân viên, đơn vị, quan hệ quản lý; Documents/Sign giữ tài liệu và tham chiếu ký theo quyền. Mỗi sự kiện có mã nguồn, mã yêu cầu và phiên bản. Bên nhận chống trùng. Phụ thuộc bị tắt hoặc mất kết nối phải hiển thị lý do và trạng thái cần đối soát, không giả lập thành công.
+- **Trao đổi:** Planning chỉ nhận ngày hiệu lực và khả dụng; Timesheets/Project nhận mã nhân viên, đơn vị, quan hệ quản lý; Documents/Sign giữ tài liệu và tham chiếu ký theo quyền. Mỗi sự kiện theo envelope 2.0.0: `contract_version`, `event_id`, `source`, `target` (chữ thường), `event_type` giữ tên hiện tại, `occurred_at` ISO-8601 UTC, `requirement`, `source_id`, `payload.employee_id` (UUID) và `payload.source_version`; ngày hiệu lực dạng `YYYY-MM-DD`. Bên nhận chống trùng theo bộ (nguồn, `source_version`, đích, loại sự kiện). Phụ thuộc bị tắt hoặc mất kết nối phải hiển thị lý do và trạng thái cần đối soát, không giả lập thành công.
 - **Tác vụ nền:** Hiển thị mã tác vụ, chờ, đang chạy, hoàn tất, thất bại hoặc hết hiệu lực. Kiểm tra quyền và nguồn trước khi chạy và trước khi công bố. Ghi nhận timeout, thử lại an toàn; khi model ngừng hoạt động vẫn giữ hồ sơ gốc.
 
 ## 5. Điều kiện nghiệm thu AI
@@ -245,7 +252,7 @@ Chủ nghiệp vụ cần duyệt danh mục giấy tờ, cấp phê duyệt, tr
 
 - Mã nghiệp vụ ổn định, không tái sử dụng; ngày hiệu lực có kiểu ngày, thời điểm dùng ISO-8601 kèm múi giờ khi cần. Tách hồ sơ khỏi tài khoản, phân công khỏi lịch sử quyết định, hợp đồng khỏi phiên bản, đơn nghỉ khỏi sổ biến động, consent khỏi kết quả AI. Chỉ lưu tham chiếu, metadata và checksum tệp theo chính sách.
 - Máy chủ chỉ nhận trường được phép, kiểm tra khóa nghiệp vụ, tham chiếu, phiên bản và quyền trước ghi. Ghi nhiều bước trong giao dịch; chỉ phát sự kiện có tác động ngoài sau commit. Không dùng bảng mẫu `training_*` cho nghiệp vụ.
-- Theo API đề xuất, phản hồi JSON có `data`, `meta`; lỗi có mã, thông điệp an toàn, `trace_id` và chỉ dẫn có thể thử lại. Phân biệt 401/403, 422, 409; tác vụ dài nhận 202 kèm mã job, **không** coi là hoàn tất. `Idempotency-Key` hoặc `request_id` định danh lần gửi, không dùng mã luồng HR-MF làm khóa chống trùng.
+- Theo API 2.0.0, phản hồi JSON có `data` và `meta` (`meta.request_id` UUID, `meta.version` = `2.0.0`); lỗi có `code`, `message`, `fields`, `trace_id` và `retryable`. Phân biệt 401/403, 422, 409; tác vụ dài nhận 202 kèm mã job, **không** coi là hoàn tất. Thao tác đã có khóa chống trùng chỉ nhận header `Idempotency-Key` hoặc `request_id` (UUID) từ client, **không** nhận `key`/`idempotency_key`; không dùng mã luồng HR-MF làm khóa chống trùng. Thao tác ghi khác giữ kiểm tra `version`.
 - Áp dụng mục 4 và contract có phiên bản. Planning nhận mã tham chiếu tối thiểu, mốc và khả dụng, không nhận lý do y tế. Timesheets/Project chỉ bổ sung chức danh và metadata hiệu lực như thiết kế contract nếu được duyệt đúng mục đích. Documents/Sign trao đổi tham chiếu và phiên bản, không nhúng tệp vào sự kiện. Job AI chỉ nhận nguồn đã lọc và xác minh phía máy chủ.
 
 ## 9. Ca sử dụng bổ sung — đề xuất, chưa thuộc phạm vi bắt buộc
@@ -281,6 +288,7 @@ Không tính lương, thuế, bảo hiểm, quyết toán; không sửa Core, x�
 | Sai mốc hiệu lực, đối tác lỗi hoặc nhận trùng | Kiểm tra biên ngày/múi giờ, lịch sử, phiên bản và xác nhận theo mã sự kiện. |
 | Thiếu dữ liệu hợp lệ, rút consent giữa job | Dừng tại cổng tương ứng, chặn công bố; giữ luồng HR không phụ thuộc dự đoán. |
 | Thiết kế API, DB và policy chưa chốt | Soát lại mục 2.1 và 6 với các bên; không suy ra triển khai từ ví dụ hay sơ đồ. |
+| Handoff cũ ghi theo 1.0.0/payload phẳng khi chuyển sang 2.0.0 | Chỉ chuyển bằng lệnh có kiểm soát: mặc định dry-run, ghi khi có `--apply`, giữ `event_id`, không sửa bản ghi đã hoàn tất; đối soát trước/sau theo CONTRACT §6. |
 
 ## Phụ lục A. Danh sách ưu tiên và trạng thái
 
@@ -335,7 +343,7 @@ ACL là quyền truy cập; RPO là mức mất dữ liệu tối đa theo thờ
 
 | Mã | Mức | Yêu cầu | Kiểm chứng dự kiến | Nguồn |
 |---|---|---|---|---|
-| NFR-REL-02 | B | Mỗi mã yêu cầu/sự kiện chỉ tạo một hiệu ứng; cùng mã khác nội dung phải bị từ chối. | Gửi lặp tuần tự và đồng thời, đổi nội dung rồi gửi lại. Đếm hồ sơ, biến động phép, trả tài sản và xác nhận bên nhận; không nhân đôi. | R §7–8,12; API §3 |
+| NFR-REL-02 | B | Mỗi mã yêu cầu/sự kiện chỉ tạo một hiệu ứng; cùng mã khác nội dung phải bị từ chối. Với tích hợp liên module, khóa chống trùng theo bộ (nguồn, `source_version`, đích, loại sự kiện) — CONTRACT §2.2. | Gửi lặp tuần tự và đồng thời, đổi nội dung rồi gửi lại. Đếm hồ sơ, biến động phép, trả tài sản và xác nhận bên nhận; không nhân đôi. | R §7–8,12; API §3 |
 | NFR-REL-03 | B | Giao dịch nhiều bước phải nguyên tử; kiểm tra phiên bản và khóa phù hợp; chỉ phát tác động ngoài sau commit. | Hai người duyệt cùng phiên bản, gây lỗi giữa bước: không ghi đè, không cập nhật nửa chừng, không phát việc khi rollback. | DEV; DB §1; R §8 |
 | NFR-REL-04 | B | Chỉ thử lại lỗi tạm thời với cùng mã, giới hạn lần và có khoảng lùi; không thử lại mù lỗi quyền hoặc dữ liệu. | Mô phỏng timeout trước/sau bên nhận ghi; kiểm tra số lần, đối soát và trạng thái cuối. Giá trị thời gian và số lần cần chốt. | C §4; R §7,13 |
 | NFR-DATA-01 | B | Mã nghiệp vụ ổn định, khóa duy nhất và tham chiếu hợp lệ; thời điểm có múi giờ khi cần. | Thử trùng mã, tham chiếu không tồn tại, ngày sai, giao ca qua ngày; máy chủ từ chối dữ liệu sai hoặc tính đúng theo lịch đã duyệt. | DS §1–2; DB §3 |

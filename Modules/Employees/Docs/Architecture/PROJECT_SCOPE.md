@@ -1,7 +1,7 @@
 # PROJECT_SCOPE — Phạm vi module Employees
 
 **Nguồn nghiệp vụ:** [REQUIREMENTS.md](../../REQUIREMENTS.md), [SPECIFICATION.md](SPECIFICATION.md); sơ đồ Use Case sẽ bổ sung sau.  
-**Trạng thái:** Đặc tả phạm vi đã được duyệt theo kế hoạch; code nghiệp vụ chưa triển khai.
+**Trạng thái:** Đặc tả phạm vi đã được duyệt theo kế hoạch; source FR01–FR04 đã được cập nhật theo contract 2.0.0 trong worktree, chưa kiểm chứng runtime.
 
 ## 1. Mục tiêu
 
