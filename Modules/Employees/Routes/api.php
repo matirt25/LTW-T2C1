@@ -35,3 +35,7 @@ Route::prefix('transfers')
 
 Route::get('/reports/history', [MovementApiController::class, 'historyReport'])
     ->name('api.modules.employees.reports.history');
+
+Route::name('api.modules.employees.')
+    ->middleware(\Modules\Employees\App\Http\ContractResponses::class)
+    ->group(__DIR__.'/contracts.php');

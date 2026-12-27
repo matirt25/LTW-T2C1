@@ -13,9 +13,9 @@ use DomainException;
 final class ContractDraftService
 {
     /**
-     * Internal only. Caller authorizes the employee and resolves actor from session.
-     * @param array<string, mixed> $input
-     */
+    * Internal only. Caller authorizes the employee and resolves actor from session.
+    * @param array<string, mixed> $input
+    */
     public function create(int $actor, string $employee, string $key, array $input): ContractVersion
     {
         $data = Validator::make($input, [
@@ -31,8 +31,12 @@ final class ContractDraftService
         ])->validate();
         $data['valid_to'] ??= null;
         $data['previous_version_id'] ??= null;
-        ksort($data);
-        $hash = hash('sha256', json_encode([$employee, $data], JSON_THROW_ON_ERROR));
+        $fingerprint = $data;
+        if (isset($input['terms']) || isset($input['request_reason'])) {
+            $fingerprint['details'] = $input['terms'] ?? $input['request_reason'];
+        }
+        ksort($fingerprint);
+        $hash = hash('sha256', json_encode([$employee, $fingerprint], JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($actor, $employee, $key, $data, $hash): ContractVersion {
             $row = DB::table('emp_employees')->where('id', $employee)->lockForUpdate()->first();

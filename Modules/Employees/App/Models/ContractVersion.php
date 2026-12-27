@@ -17,6 +17,18 @@ final class ContractVersion extends Model
 
     protected $hidden = ['creation_hash', 'idempotency_key', 'signed_document_ref', 'signature_ref'];
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $version): void {
+            if ($version->getRawOriginal('signed_document_ref') !== null) {
+                $changes = array_diff(array_keys($version->getDirty()), ['status','version','reminded_at','updated_at']);
+                if ($changes) {
+                    throw new \DomainException('Không thay đổi nội dung đã ký. Hãy lập bản gia hạn.');
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

@@ -57,6 +57,12 @@ class ModuleServiceProvider extends ServiceProvider
             QueueMovementPlanningHandoff::class
         );
 
+        $this->app->booted(function (): void {
+            $this->app->make(\Illuminate\Console\Scheduling\Schedule::class)
+                ->call(fn () => app(\Modules\Employees\App\Services\Contract\ContractWorkflow::class)->refreshDates())
+                ->name('employees-contract-dates')->hourly()->withoutOverlapping();
+        });
+
         if ($this->app->runningInConsole()) {
             $this->commands([
                 ApplyDueEmployeeMovementsCommand::class,

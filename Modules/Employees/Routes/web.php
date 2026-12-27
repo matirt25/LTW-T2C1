@@ -45,3 +45,8 @@ Route::prefix('modules/employees')
 
 // Giữ nguyên vùng thực hành mẫu của phân hệ Employees theo hướng dẫn custom ERP.Core.
 ExampleRoutes::register('Employees', 'employees');
+
+Route::name('modules.employees.')
+    ->middleware(\Modules\Employees\App\Http\ContractResponses::class)
+    ->prefix('modules/employees')->middleware(['auth','can:access Employees'])
+    ->group(__DIR__.'/contracts.php');
