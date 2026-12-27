@@ -40,7 +40,7 @@
 @else
 <form method="post" enctype="multipart/form-data" action="{{ route('modules.employees.contracts.decide',[$item->id,$action]) }}" class="mb-3 border-t pt-3">
 @csrf
-<input type="hidden" name="key" value="{{ Str::uuid() }}">
+<input type="hidden" name="request_id" value="{{ Str::uuid() }}">
 <input type="hidden" name="version" value="{{ $item->version }}">
 @if($action==='sign')
 <label>Bản đã ký (PDF, tối đa 4 MB)<input type="file" accept="application/pdf" name="document" required></label>

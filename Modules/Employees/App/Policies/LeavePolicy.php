@@ -23,8 +23,13 @@ final class LeavePolicy
     {
         $me = $this->staff($user);
         $query = Employee::where('company_id', $me->company_id);
+        if (!$creating && $user->can('employees.leave.reassign')) {
+            return $query;
+        }
         if (!$creating && $user->can('employees.leave.approve')) {
-            return $query->where(fn ($q) => $q->whereKey($me->id)->orWhere('manager_id', $me->id));
+            return $query->where(fn ($q) => $q->whereKey($me->id)
+                ->orWhere('manager_id', $me->id)
+                ->orWhereIn('id', LeaveRequest::query()->where('approver_id', $me->id)->select('employee_id')));
         }
         return $query->whereKey($me->id);
     }
@@ -37,12 +42,19 @@ final class LeavePolicy
             return [];
         }
         $self = $me->id === $e->id;
-        $reviewer = !$self && $me->id === $e->manager_id && $user->can('employees.leave.approve');
+        // HR-FR-04: only the approver retained at submit time may decide, while still eligible.
+        $isRetainedApprover = !$self && $item->approver_id !== null
+            && (int) $item->approver_id === (int) $me->id
+            && $user->can('employees.leave.approve');
+        $canReassign = !$self && $user->can('employees.leave.approve')
+            && $user->can('employees.leave.reassign');
         return match ($item->status->value) {
             'draft' => $self ? ['submit', 'withdraw'] : [],
-            'pending_approval' => $reviewer ? ['approve', 'reject'] : ($self ? ['withdraw'] : []),
+            'pending_approval' => $isRetainedApprover ? ['approve', 'reject']
+                : ($self ? ['withdraw'] : ($canReassign ? ['reassign'] : [])),
             'approved' => $self ? ['cancel'] : [],
-            'cancellation_requested' => $reviewer ? ['refund', 'retain'] : [],
+            'cancellation_requested' => $isRetainedApprover ? ['refund', 'retain']
+                : ($canReassign ? ['reassign'] : []),
             default => [],
         };
     }

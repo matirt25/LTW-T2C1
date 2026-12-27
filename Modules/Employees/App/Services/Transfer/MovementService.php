@@ -336,9 +336,14 @@ final class MovementService
                 continue;
             }
 
-            DB::transaction(function () use ($actor, $movement, &$appliedCount): void {
+            DB::transaction(function () use ($actor, $movement, $cutoff, &$appliedCount): void {
                 $locked = EmployeeMovement::query()->whereKey($movement->id)->lockForUpdate()->first();
                 if ($locked === null || $locked->status !== MovementStatus::Approved) {
+                    return;
+                }
+
+                // HR-FR-02: never apply before `effective_date`, even if the row changed meanwhile.
+                if ($locked->effective_date->copy()->startOfDay()->gt($cutoff)) {
                     return;
                 }
 

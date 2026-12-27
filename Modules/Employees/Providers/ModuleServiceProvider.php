@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Modules\Employees\App\Console\ActivateDueOnboardingsCommand;
 use Modules\Employees\App\Console\ApplyDueEmployeeMovementsCommand;
+use Modules\Employees\App\Console\MigrateHandoffsCommand;
 use Modules\Employees\App\Contracts\AccessProvisioningHandoffContract;
 use Modules\Employees\App\Contracts\MovementPlanningHandoffContract;
 use Modules\Employees\App\Events\EmployeeMovementApplied;
@@ -58,14 +60,20 @@ class ModuleServiceProvider extends ServiceProvider
         );
 
         $this->app->booted(function (): void {
-            $this->app->make(\Illuminate\Console\Scheduling\Schedule::class)
-                ->call(fn () => app(\Modules\Employees\App\Services\Contract\ContractWorkflow::class)->refreshDates())
+            $schedule = $this->app->make(\Illuminate\Console\Scheduling\Schedule::class);
+            $schedule->call(fn () => app(\Modules\Employees\App\Services\Contract\ContractWorkflow::class)->refreshDates())
                 ->name('employees-contract-dates')->hourly()->withoutOverlapping();
+            // HR-FR-01: activate approved on-boardings exactly from `start_date` (never earlier).
+            $schedule->command('employees:activate-due-onboardings')->daily()->withoutOverlapping();
+            // HR-FR-02: apply approved movements exactly from `effective_date` (never earlier).
+            $schedule->command('employees:apply-due-movements')->daily()->withoutOverlapping();
         });
 
         if ($this->app->runningInConsole()) {
             $this->commands([
                 ApplyDueEmployeeMovementsCommand::class,
+                ActivateDueOnboardingsCommand::class,
+                MigrateHandoffsCommand::class,
             ]);
         }
 

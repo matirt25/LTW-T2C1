@@ -11,6 +11,7 @@ use Modules\Employees\App\Http\Requests\ContractWorkflowRequest;
 use Modules\Employees\App\Models\ContractVersion;
 use Modules\Employees\App\Policies\ContractPolicy;
 use Modules\Employees\App\Services\Contract\ContractWorkflow;
+use Modules\Employees\App\Services\EmployeeHandoff;
 
 final class ContractController
 {
@@ -59,7 +60,7 @@ final class ContractController
     {
         $item = $this->find($request, $record);
         $actions = $this->policy->actions($request->user(), $item);
-        $sync = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', 'contract:'.$record.':%')
+        $sync = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', EmployeeHandoff::keyPrefix($record).'%')
             ->orderByDesc('source_version')->get(['target_module','status','status_reason','source_version']);
         if ($request->expectsJson()) {
             return WorkflowResponses::success($this->summary($item) + ['actions' => $actions, 'sync' => $sync]);
@@ -74,13 +75,13 @@ final class ContractController
 
     public function store(ContractWorkflowRequest $request)
     {
-        $item = $this->workflow->create($request->user(), $request->draftData());
+        $item = $this->workflow->create($request->user(), $request->workflowData());
         return $this->result($request, $item);
     }
 
     public function decide(ContractWorkflowRequest $request, string $record, string $action)
     {
-        $item = $this->workflow->decide($request->user(), $record, $action, $request->validated());
+        $item = $this->workflow->decide($request->user(), $record, $action, $request->workflowData());
         return $this->result($request, $item);
     }
 

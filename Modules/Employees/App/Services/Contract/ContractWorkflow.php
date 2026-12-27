@@ -217,7 +217,7 @@ final class ContractWorkflow
     private function handoff(ContractVersion $item, User $actor, string $action): void
     {
         $signed = $action === 'sign';
-        EmployeeHandoff::queue($item, $actor, $signed ? 'Documents' : 'Sign', 'employee.contract.'.$action, [
+        EmployeeHandoff::queue($item, $actor, 'HR-MF-03', $signed ? 'Documents' : 'Sign', 'employee.contract.'.$action, [
             'document_ref' => $item->id,
             'document_type' => 'employment_contract',
             'document_version' => (int) $item->version_no,

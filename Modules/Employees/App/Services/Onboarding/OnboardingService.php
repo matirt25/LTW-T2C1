@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Employees\App\Services\Onboarding;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -289,11 +290,19 @@ final class OnboardingService
         });
     }
 
-    public function approveAndActivate(User $actor, Employee $employee, int $expectedVersion, ?string $reason = null): Employee
+    /**
+     * HR-FR-01: approval and activation are two separate milestones.
+     * Approving before `start_date` records the decision (stage `approved`) but keeps the
+     * employee `pending_onboarding`, leaves `activated_at` empty and raises no handoff.
+     * Activation happens only once `start_date` (the official first working day) is reached.
+     */
+    public function approve(User $actor, Employee $employee, int $expectedVersion, ?string $reason = null, ?CarbonImmutable $today = null): Employee
     {
         Gate::forUser($actor)->authorize('approve', $employee);
 
-        return DB::transaction(function () use ($actor, $employee, $expectedVersion, $reason): Employee {
+        $todayDate = ($today ?? CarbonImmutable::today())->startOfDay();
+
+        return DB::transaction(function () use ($actor, $employee, $expectedVersion, $reason, $todayDate): Employee {
             $locked = Employee::query()->whereKey($employee->id)->lockForUpdate()->firstOrFail();
             $this->assertVersionMatches($locked, $expectedVersion);
 
@@ -301,61 +310,157 @@ final class OnboardingService
                 throw new OnboardingConflictException('Hồ sơ không ở trạng thái chờ duyệt để kích hoạt.', 'invalid_stage_for_approve');
             }
 
-            if (! $locked->status->canTransitionTo(EmployeeStatus::Active)) {
-                throw new OnboardingConflictException('Chuyển trạng thái sang active không hợp lệ.', 'invalid_status_transition');
-            }
-
             if ($locked->missingRequiredChecklistItems() !== []) {
                 throw OnboardingValidationException::withMessages(['checklist' => ['Không thể kích hoạt vì còn hồ sơ bắt buộc chưa hoàn tất.']]);
             }
 
-            $fromStatus = $locked->status;
-            $fromStage = $locked->onboarding_stage;
-            $now = now();
-            $activationEventId = (string) Str::uuid();
+            $due = $this->isActivationDue($locked, $todayDate);
 
             $locked->fill([
-                'status' => EmployeeStatus::Active,
                 'onboarding_stage' => OnboardingStage::Approved,
                 'approved_by' => $actor->id,
-                'approved_at' => $now,
-                'activated_at' => $now,
+                'approved_at' => now(),
                 'version' => $locked->version + 1,
             ])->save();
-
-            $handoffs = $this->handoff->recordActivationHandoffs($locked, $actor, $activationEventId);
 
             $this->auditLogger->record(
                 employee: $locked,
                 actor: $actor,
-                action: 'onboarding.activated',
-                fromStatus: $fromStatus,
-                toStatus: EmployeeStatus::Active,
-                fromStage: $fromStage,
+                action: 'onboarding.approved',
+                fromStatus: $locked->status,
+                toStatus: $locked->status,
+                fromStage: OnboardingStage::PendingApproval,
                 toStage: OnboardingStage::Approved,
                 reason: $reason,
                 metadata: [
-                    'activation_event_id' => $activationEventId,
-                    'handoff_ids' => array_map(static fn ($h): string => $h->id, $handoffs),
-                    'handoff_status' => 'pending',
+                    'start_date' => $locked->start_date?->toDateString(),
+                    'activation_due' => $due,
                 ],
             );
 
-            $event = new EmployeeOnboardingActivated(
-                eventId: $activationEventId,
-                sourceEmployeeId: $locked->id,
-                employeeCode: $locked->employee_code,
-                dataVersion: $locked->version,
-                actorId: $actor->id,
-                effectiveDate: $locked->effective_date->toDateString(),
-            );
+            if ($due) {
+                return $this->activateInsideTransaction($locked, $actor, $reason);
+            }
 
-            DB::afterCommit(static function () use ($event): void {
-                event($event);
-            });
-
-            return $locked->fresh(['company', 'department', 'position', 'manager', 'checklistItems', 'handoffs', 'audits']);
+            return $locked->fresh(['company', 'department', 'position', 'manager', 'checklistItems', 'audits']);
         });
+    }
+
+    /**
+     * Batch-activate approved on-boardings whose `start_date` has been reached
+     * (used by the scheduler / `employees:activate-due-onboardings`).
+     */
+    public function activateDueOnboardings(?CarbonImmutable $asOfDate = null): int
+    {
+        $cutoff = ($asOfDate ?? CarbonImmutable::today())->startOfDay();
+
+        $due = Employee::query()
+            ->where('status', EmployeeStatus::PendingOnboarding->value)
+            ->where('onboarding_stage', OnboardingStage::Approved->value)
+            ->whereNull('activated_at')
+            ->whereDate('start_date', '<=', $cutoff->toDateString())
+            ->orderBy('start_date')
+            ->get();
+
+        $activated = 0;
+        foreach ($due as $candidate) {
+            $actor = User::query()->find($candidate->approved_by ?? $candidate->created_by);
+            if ($actor === null) {
+                continue;
+            }
+
+            DB::transaction(function () use ($actor, $candidate, $cutoff, &$activated): void {
+                $locked = Employee::query()->whereKey($candidate->id)->lockForUpdate()->first();
+                if ($locked === null
+                    || $locked->status !== EmployeeStatus::PendingOnboarding
+                    || $locked->onboarding_stage !== OnboardingStage::Approved
+                    || $locked->activated_at !== null
+                    || ! $this->isActivationDue($locked, $cutoff)) {
+                    return;
+                }
+
+                $this->activateInsideTransaction(
+                    $locked,
+                    $actor,
+                    'Kích hoạt theo ngày vào làm '.$locked->start_date?->toDateString().'.'
+                );
+                $activated++;
+            });
+        }
+
+        return $activated;
+    }
+
+    /**
+     * Only call inside an open transaction that already locked the employee row.
+     */
+    private function activateInsideTransaction(Employee $locked, User $actor, ?string $reason): Employee
+    {
+        if ($locked->status !== EmployeeStatus::PendingOnboarding
+            || ! $locked->status->canTransitionTo(EmployeeStatus::Active)) {
+            throw new OnboardingConflictException('Chuyển trạng thái sang active không hợp lệ.', 'invalid_status_transition');
+        }
+
+        if ($locked->onboarding_stage !== OnboardingStage::Approved) {
+            throw new OnboardingConflictException('Chỉ có thể kích hoạt hồ sơ đã được duyệt.', 'invalid_stage_for_activation');
+        }
+
+        if ($locked->missingRequiredChecklistItems() !== []) {
+            throw OnboardingValidationException::withMessages(['checklist' => ['Không thể kích hoạt vì còn hồ sơ bắt buộc chưa hoàn tất.']]);
+        }
+
+        $fromStatus = $locked->status;
+        $fromStage = $locked->onboarding_stage;
+        $activationEventId = (string) Str::uuid();
+
+        $locked->fill([
+            'status' => EmployeeStatus::Active,
+            'activated_at' => now(),
+            'version' => $locked->version + 1,
+        ])->save();
+
+        $handoffs = $this->handoff->recordActivationHandoffs($locked, $actor, $activationEventId);
+
+        $this->auditLogger->record(
+            employee: $locked,
+            actor: $actor,
+            action: 'onboarding.activated',
+            fromStatus: $fromStatus,
+            toStatus: EmployeeStatus::Active,
+            fromStage: $fromStage,
+            toStage: OnboardingStage::Approved,
+            reason: $reason,
+            metadata: [
+                'activation_event_id' => $activationEventId,
+                'start_date' => $locked->start_date?->toDateString(),
+                'handoff_ids' => array_map(static fn ($h): string => $h->id, $handoffs),
+                'handoff_status' => 'pending',
+            ],
+        );
+
+        $event = new EmployeeOnboardingActivated(
+            eventId: $activationEventId,
+            sourceEmployeeId: $locked->id,
+            employeeCode: $locked->employee_code,
+            dataVersion: $locked->version,
+            actorId: $actor->id,
+            effectiveDate: $locked->effective_date->toDateString(),
+        );
+
+        DB::afterCommit(static function () use ($event): void {
+            event($event);
+        });
+
+        return $locked->fresh(['company', 'department', 'position', 'manager', 'checklistItems', 'handoffs', 'audits']);
+    }
+
+    private function isActivationDue(Employee $employee, CarbonImmutable $today): bool
+    {
+        if ($employee->start_date === null) {
+            return true;
+        }
+
+        return ! $employee->start_date->copy()->startOfDay()->gt($today);
     }
 
     public function uploadDocument(

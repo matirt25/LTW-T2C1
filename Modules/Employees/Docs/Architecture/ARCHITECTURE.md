@@ -1,6 +1,6 @@
 # Kiến trúc phân hệ Employees
 
-**Trạng thái:** Đang hiệu lực (thiết kế đích; nghiệp vụ chưa triển khai) — kiến trúc module Employees.
+**Trạng thái:** Đang hiệu lực — thiết kế module Employees; source FR01–FR04 đã được cập nhật theo contract 2.0.0 trong worktree, kiểm chứng runtime còn chờ.
 
 Gốc phân hệ: `D:\WebEmployees\Modules\Employees`. Mọi đường dẫn dưới đây tính từ gốc này. Trước khi sửa, đọc [quy ước chung cho agent](../../AGENTS.md) và [yêu cầu gốc](../../REQUIREMENTS.md).
 
@@ -8,11 +8,11 @@ Gốc phân hệ: `D:\WebEmployees\Modules\Employees`. Mọi đường dẫn dư
 
 Employees là phân hệ của ERP.Core (Laravel modular monolith), không phải ứng dụng Laravel thứ hai. ERP.Core cung cấp xác thực, hạ tầng phân quyền, nạp module và hàng đợi. Employees chịu trách nhiệm về hồ sơ, lịch sử công việc, hợp đồng, khả dụng, bàn giao và đề xuất phát triển kỹ năng.
 
-`Config/config.php`, `Routes/web.php` và `Examples/` đã có sẵn. Luồng mẫu `/modules/employees/examples` kiểm tra checklist trên bản nháp, không phải quyết định tiếp nhận. Những thư mục có `.gitkeep` là **khung dự kiến**, chưa có chức năng chạy được. Sơ đồ dưới đây mô tả thiết kế đích; chưa có provider riêng, bảng nghiệp vụ mới hay model AI được triển khai bởi việc tạo khung.
+`Config/config.php`, `Routes/web.php` và `Examples/` là phần nền; luồng mẫu `/modules/employees/examples` kiểm tra checklist trên bản nháp, không phải quyết định tiếp nhận. Trong worktree `feature/employees-fr01-fr04`, provider, migration, model, controller/service và test cho FR01–FR04 đã được bổ sung (chưa kiểm chứng runtime). Các thư mục còn `.gitkeep` là khung dự kiến cho phần chưa triển khai (ví dụ AI).
 
 ## 2. Components — Thành phần
 
-Xem [bản đồ thư mục](PROJECT_STRUCTURE.md). Phần nghiệp vụ hiện mới là **skeleton**. Trong thiết kế đích, lớp HTTP nhận yêu cầu; policy giới hạn quyền; service điều phối nghiệp vụ và giao dịch; model lưu trạng thái. Listener và job xử lý thông báo, đồng bộ và suy luận sau khi dữ liệu đã được xác nhận.
+Xem [bản đồ thư mục](PROJECT_STRUCTURE.md). Source FR01–FR04 đã có lớp HTTP, policy, service, model, listener/job và handoff theo contract 2.0.0 trong worktree feature (chờ kiểm chứng runtime); các phần UC-05…UC-07 và AI vẫn là thiết kế/khung dự kiến. Lớp HTTP nhận yêu cầu; policy giới hạn quyền; service điều phối nghiệp vụ và giao dịch; model lưu trạng thái.
 
 ### Quy ước nạp lớp và tài nguyên
 
@@ -26,10 +26,10 @@ Xem [bản đồ thư mục](PROJECT_STRUCTURE.md). Phần nghiệp vụ hiện 
 
 | Luồng | Dịch vụ phụ trách | Giao diện | Điều kiện cần chứng minh |
 |---|---|---|---|
-| HR-MF-01 | Employee, Organization, Onboarding | employees, departments, positions, onboarding | Gửi lại không sinh hai nhân viên |
-| HR-MF-02 | Transfer, Organization | transfers, employees, reports | Tra cứu đúng lịch sử tại ngày hiệu lực |
+| HR-MF-01 | Employee, Organization, Onboarding | employees, departments, positions, onboarding | Gửi lại không sinh hai nhân viên; duyệt sớm không kích hoạt hay cấp quyền trước `start_date` |
+| HR-MF-02 | Transfer, Organization | transfers, employees, reports | Tra cứu đúng lịch sử tại ngày hiệu lực; không áp dụng sớm trước `effective_date` |
 | HR-MF-03 | Contract | contracts | Gia hạn không ghi đè tệp đã ký |
-| HR-MF-04 | Leave | leaves, approvals | Nghỉ đã duyệt làm thay đổi khả dụng đúng khoảng |
+| HR-MF-04 | Leave | leaves, approvals | Nghỉ đã duyệt làm thay đổi khả dụng đúng khoảng; giữ `approver_id` gốc, mất quyền thì chờ HR đối soát |
 | HR-MF-05 | Offboarding | offboarding, approvals | Thu hồi đúng mốc, không xử lý bàn giao hai lần |
 | HR-MF-06 | Skill, AI | skills | Có đồng ý, bằng chứng nguồn và xác nhận trước khi ghi |
 | HR-MF-07 | Training, AI | training | Chỉ đề xuất khóa đủ điều kiện; không tự ghi danh |
@@ -39,6 +39,8 @@ Xem [bản đồ thư mục](PROJECT_STRUCTURE.md). Phần nghiệp vụ hiện 
 ## 4. Data Flow — Luồng dữ liệu
 
 Đầu vào hợp lệ được kết hợp với người dùng, phạm vi và dữ liệu nguồn do máy chủ truy vấn. Service ghi bản nghiệp vụ, lịch sử và audit trong cùng giao dịch. Phản hồi chỉ chứa trường được phép xem; sự kiện chỉ mang dữ liệu cần thiết cho từng bên nhận. Đề xuất AI lưu riêng với hồ sơ chính thức.
+
+Bản ghi tích hợp (`emp_integration_handoffs`) đóng gói theo envelope `contract_version` 2.0.0 (`contract_version`, `event_id`, `source`, `target` chữ thường, `event_type`, `occurred_at` ISO-8601 UTC, `requirement`, `source_id`, `payload.employee_id` UUID, `payload.source_version`); xem [CONTRACT](CONTRACT.md) §2. Source hiện tại đã dùng envelope 2.0.0 cho cả bốn luồng (chờ kiểm chứng runtime). Dữ liệu cũ chỉ được chuyển bằng lệnh có kiểm soát (`employees:migrate-handoffs`, dry-run mặc định, `--apply` mới ghi, giữ `event_id`, không sửa bản ghi đã hoàn tất) — [CONTRACT](CONTRACT.md) §6.
 
 ## 5. Control Flow — Luồng điều khiển
 
@@ -52,9 +54,13 @@ Controller và job gọi service, không gọi lẫn nhau. Service phụ thuộc
 
 Cơ sở dữ liệu nghiệp vụ là nguồn trạng thái chính. Giữ lịch sử theo ngày hiệu lực; điều chuyển tương lai chưa thay đổi quyền hiện tại. Tạo phiên bản mới khi gia hạn hợp đồng. Tách quyết định đã commit khỏi trạng thái đồng bộ từng đích. Job có mã theo dõi và trạng thái chờ, đang chạy, hoàn tất, thất bại hoặc hết hiệu lực. Không dùng trạng thái giao diện để quyết định phê duyệt.
 
+Trạng thái tiếp nhận có hai trục độc lập (chuẩn cần triển khai): quyết định duyệt và trạng thái nhân viên. Duyệt trước `start_date` ghi nhận giai đoạn `approved` nhưng nhân viên vẫn `pending_onboarding`; chỉ khi tới `start_date` mới chuyển `active`, đặt `activated_at` và phát handoff cấp quyền. Biến động đã duyệt chờ tới `effective_date` mới áp dụng (cơ chế hiện có `employees:apply-due-movements`); đơn nghỉ đang chờ/hủy giữ `approver_id` ban đầu, mất quyền thì chờ HR đối soát thay vì tự gán người khác.
+
 ## 8. External Integrations — Tích hợp ngoài module
 
 Ranh giới dữ liệu: Planning nhận ngày hiệu lực và khả dụng; Timesheets/Project nhận mã nhân viên, đơn vị và quan hệ quản lý; Documents/Sign nhận tham chiếu tài liệu và kết quả ký theo quyền. Không giả định các module phụ thuộc luôn được cài đặt.
+
+Mọi sự kiện gửi đi dùng `contract_version` 2.0.0 và khóa chống trùng theo bộ (nguồn, `source_version`, đích, loại sự kiện) — [CONTRACT](CONTRACT.md) §2.1–§2.2. Adapter giữ trạng thái `pending` cho tới khi bên nhận xác nhận; không suy diễn xác nhận từ sự tồn tại của bản ghi. Chuyển đổi dữ liệu handoff cũ sang 2.0.0 là bước vận hành riêng, không tự chạy khi deploy và không thuộc đường ghi nghiệp vụ.
 
 ### AI nội bộ
 

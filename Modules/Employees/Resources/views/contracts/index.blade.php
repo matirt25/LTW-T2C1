@@ -43,7 +43,7 @@
 <form class="panel" method="post" action="{{ route('modules.employees.contracts.store') }}">
 @csrf
 <h2>{{ $renew ? 'Gia hạn hợp đồng' : 'Lập hợp đồng' }}</h2>
-<input type="hidden" name="key" value="{{ Str::uuid() }}">
+<input type="hidden" name="request_id" value="{{ Str::uuid() }}">
 @if($options->isEmpty())<p class="note">Chưa có mẫu hợp đồng được duyệt. Liên hệ nhân sự.</p>
 @else
 @if($renew)<input type="hidden" name="previous_version_id" value="{{ $renew->id }}"><p>Bản gốc · {{ $period($renew) }}</p>@endif

@@ -77,13 +77,13 @@ try {
     $employee = $staff['owner']->id;
     $boss->givePermissionTo('employees.leave.approve');
     $key = fn () => (string) Str::uuid();
-    $decision = fn ($v) => ['key'=>$key(),'version'=>$v,'reason'=>'Đã kiểm tra'];
+    $decision = fn ($v) => ['request_id'=>$key(),'version'=>$v,'reason'=>'Đã kiểm tra'];
     DB::table('hr_leave_policies')->insert(['type_code'=>'TEST','label'=>'Demo','approved'=>true,'deduct_minutes'=>true]);
     $balance = DB::table('hr_leave_balances')->insertGetId(['employee_id'=>$employee,
         'type_code'=>'TEST','starts_at'=>'2030-12-31 17:00:00','ends_at'=>'2031-12-31 17:00:00','remaining_minutes'=>1440]);
     DB::table('hr_leave_shifts')->insert(['employee_id'=>$employee,'starts_at'=>'2031-01-01 02:00:00',
         'ends_at'=>'2031-01-01 05:00:00','published'=>true]);
-    $payload = ['key'=>$key(),'employee_id'=>$employee,'type_code'=>'TEST','request_reason'=>'Private',
+    $payload = ['request_id'=>$key(),'employee_id'=>$employee,'type_code'=>'TEST','request_reason'=>'Private',
         'timezone'=>'Asia/Ho_Chi_Minh','starts_at'=>'2031-01-01T09:00','ends_at'=>'2031-01-01T12:00'];
     $form = callHr($owner,'',null,200,[],true);
     verify(str_contains($form, '3 ngày phép') && !str_contains($form, 'phút'), 'balance shown in days');
@@ -96,32 +96,32 @@ try {
         'web form uses local dates and shows the inclusive balance period');
     $managerPage = callHr($boss,'',null,200,[],true);
     verify(!str_contains($managerPage, 'name="employee_id"'), 'no personal form without approval setup');
-    $web = ['key'=>$key(), 'start_date'=>'01/01/2031', 'end_date'=>'', 'timezone'=>'UTC'] + $payload;
+    $web = ['request_id'=>$key(), 'start_date'=>'01/01/2031', 'end_date'=>'', 'timezone'=>'UTC'] + $payload;
     callHr($boss, '', $web, 302, [], true);
-    verify(!LeaveRequest::where('idempotency_key',$web['key'])->exists(), 'stale employee form discarded');
+    verify(!LeaveRequest::where('idempotency_key',$web['request_id'])->exists(), 'stale employee form discarded');
     foreach ([['start_date'=>'31/02/2031'], ['end_date'=>'31/12/2030'], ['start_date'=>'2031-01-01']] as $bad) {
         callHr($owner, '', $bad + $web, 302, [], true);
-        verify(!LeaveRequest::where('idempotency_key',$web['key'])->exists(), 'invalid date range discarded');
+        verify(!LeaveRequest::where('idempotency_key',$web['request_id'])->exists(), 'invalid date range discarded');
     }
     callHr($owner, '', $web, 302, [], true);
-    $day = LeaveRequest::where('idempotency_key',$web['key'])->firstOrFail();
+    $day = LeaveRequest::where('idempotency_key',$web['request_id'])->firstOrFail();
     verify($day->employee_id === $employee && $day->timezone === 'Asia/Ho_Chi_Minh'
         && $day->starts_at === '2030-12-31 17:00:00' && $day->ends_at === '2031-01-01 17:00:00',
         'one day covers local midnight to midnight, ignoring client time and timezone');
     callHr($owner, '', ['end_date'=>'01/01/2031'] + $web, 302, [], true);
-    verify(LeaveRequest::where('idempotency_key',$web['key'])->count() === 1, 'same-day replay');
+    verify(LeaveRequest::where('idempotency_key',$web['request_id'])->count() === 1, 'same-day replay');
     $single = callHr($owner, "/$day->id", null, 200, [], true);
     verify(str_contains($single, '01/01/2031') && !str_contains($single, '02/01/2031')
         && !str_contains($single, '00:00') && !str_contains($single, $day->timezone), 'single day label');
-    $multi = ['key'=>$key(), 'start_date'=>'31/01/2031', 'end_date'=>'02/02/2031'] + $web;
+    $multi = ['request_id'=>$key(), 'start_date'=>'31/01/2031', 'end_date'=>'02/02/2031'] + $web;
     callHr($owner, '', $multi, 302, [], true);
-    $days = LeaveRequest::where('idempotency_key',$multi['key'])->firstOrFail();
+    $days = LeaveRequest::where('idempotency_key',$multi['request_id'])->firstOrFail();
     verify($days->ends_at === '2031-02-02 17:00:00'
         && str_contains(callHr($owner,'',null,200,[],true), '31/01/2031 – 02/02/2031'), 'inclusive across months');
     callHr($owner,'');
     $page = callHr($owner, '?per_page=1');
     verify($page['meta']['per_page'] === 1 && Str::isUuid($page['meta']['request_id'])
-        && $page['meta']['version'] === '1.0.0', 'response metadata and page size');
+        && $page['meta']['version'] === '2.0.0', 'response metadata and page size');
     $limit = callHr($owner, '?per_page=101', null, 422);
     verify(isset($limit['error']['fields']['per_page']) && !$limit['error']['retryable']
         && Str::isUuid($limit['error']['trace_id']), 'invalid page size and error contract');
@@ -155,11 +155,11 @@ try {
     $item = LeaveRequest::find($id);
     $event = DB::table('emp_integration_handoffs')->where('event_id',$item->planning_event_id)->first();
     verify($item->shift_conflict && $event->status==='pending' && !str_contains($event->payload,'Private'),'private pending event');
-    $dup = callHr($owner,'',['key'=>$key()]+$payload)['data']['id'];
+    $dup = callHr($owner,'',['request_id'=>$key()]+$payload)['data']['id'];
     callHr($owner,"/$dup/submit",$decision(1),409);
     DB::table('hr_leave_shifts')->insert(['employee_id'=>$employee, 'starts_at'=>'2031-01-01 06:00:00',
         'ends_at'=>'2031-01-01 07:00:00', 'published'=>false]);
-    $later = callHr($owner,'',['key'=>$key(),'starts_at'=>'2031-01-01T13:00','ends_at'=>'2031-01-01T14:00']+$payload)['data']['id'];
+    $later = callHr($owner,'',['request_id'=>$key(),'starts_at'=>'2031-01-01T13:00','ends_at'=>'2031-01-01T14:00']+$payload)['data']['id'];
     callHr($owner,"/$later/submit",$decision(1),409);
     callHr($owner,"/$id/cancel",$decision(3));
     callHr($boss,"/$id/refund",$decision(4),422);
@@ -167,26 +167,29 @@ try {
     callHr($boss,"/$id/refund",$refund);
     callHr($boss,"/$id/refund",$refund);
     verify(!callHr($boss,$range)['data']['has_approved_leave'], 'absence released after reconciliation');
-    $handoffs = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', "leave:$id:%")
+    $handoffs = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', "employees:$id:%")
         ->orderBy('source_version')->get();
     verify($handoffs->count() === 2, 'one approval and one refund event despite retries');
     foreach ($handoffs as $n => $entry) {
         $body = json_decode($entry->payload, true, 512, JSON_THROW_ON_ERROR);
         $change = $body['payload'];
-        verify($body['contract_version'] === '1.0.0' && $entry->status === 'pending'
+        verify($body['contract_version'] === '2.0.0' && $entry->status === 'pending'
             && $body['event_id'] === $entry->event_id && $body['source'] === 'employees'
             && $body['target'] === 'planning' && $body['event_type'] === 'employee.availability.changed'
-            && $body['source_id'] === $id && !empty($body['occurred_at']), 'Planning event envelope');
+            && $body['requirement'] === 'HR-MF-04'
+            && $body['source_id'] === $id && !empty($body['occurred_at'])
+            && str_ends_with((string) $body['occurred_at'], 'Z'), 'Planning event envelope');
         verify($change['employee_id'] === $employee && $change['source_version'] === $entry->source_version
             && $change['availability'] === ['leave_approved','leave_cancelled'][$n]
-            && $change['effective_from'] === '2031-01-01T02:00:00Z' && $change['effective_to'] === '2031-01-01T05:00:00Z'
+            && $change['effective_from'] === '2031-01-01' && $change['effective_to'] === '2031-01-01'
+            && $change['starts_at'] === '2031-01-01T02:00:00Z' && $change['ends_at'] === '2031-01-01T05:00:00Z'
             && $change['published_shift_conflict'] === true
             && !array_intersect(['reason','request_reason','balance_id','remaining_minutes'], array_keys($change)),
-            'Planning receives exact UTC interval and conflict without private fields');
+            'Planning receives effective dates as YYYY-MM-DD plus exact UTC instants and conflict without private fields');
     }
-    $second = callHr($owner,'',['key'=>$key()]+$payload)['data']['id'];
+    $second = callHr($owner,'',['request_id'=>$key()]+$payload)['data']['id'];
     callHr($owner,"/$second/submit",$decision(1));
-    callHr($boss,"/$second/reject",['version'=>2,'key'=>$key()],422);
+    callHr($boss,"/$second/reject",['version'=>2,'request_id'=>$key()],422);
     callHr($boss,"/$second/reject",$decision(2));
     verify(!callHr($boss,$range)['data']['has_approved_leave'], 'rejection does not reserve time');
     verify($remaining() === 3,'single refund');
@@ -235,11 +238,11 @@ try {
         DB::table('hr_leave_shifts')->insert(['employee_id'=>$employee, 'starts_at'=>"2031-01-0$n 02:00:00",
             'ends_at'=>"2031-01-0$n 10:00:00", 'published'=>true]);
     }
-    $blocked = ['key'=>$key(), 'end_date'=>'03/01/2031', 'intent'=>'submit'] + $web;
+    $blocked = ['request_id'=>$key(), 'end_date'=>'03/01/2031', 'intent'=>'submit'] + $web;
     callHr($owner, '', $blocked, 302, [], true);
-    verify(!LeaveRequest::where('idempotency_key',$blocked['key'])->exists(), 'failed send does not leave a stray draft');
+    verify(!LeaveRequest::where('idempotency_key',$blocked['request_id'])->exists(), 'failed send does not leave a stray draft');
     callHr($owner, '', ['intent'=>'draft'] + $blocked, 302, [], true);
-    $edit = LeaveRequest::where('idempotency_key',$blocked['key'])->firstOrFail();
+    $edit = LeaveRequest::where('idempotency_key',$blocked['request_id'])->firstOrFail();
     $preview = callHr($owner, "/$edit->id", null, 200, [], true);
     verify(str_contains($preview, 'Ngày 01/01/2031 trùng') && str_contains($preview, 'Đơn cần 3 ngày phép, số dư còn 2 ngày phép.')
         && str_contains($preview, 'name="start_date"') && str_contains($preview, 'name="end_date"'),
@@ -260,10 +263,10 @@ try {
     callHr($owner, "/$edit->id/cancel", $decision(3));
     callHr($boss, "/$edit->id/refund", $decision(4)+['reviewed'=>1]);
 
-    $direct = ['key'=>$key(), 'start_date'=>'04/01/2031', 'intent'=>'submit'] + $web;
+    $direct = ['request_id'=>$key(), 'start_date'=>'04/01/2031', 'intent'=>'submit'] + $web;
     callHr($owner, '', $direct, 302, [], true);
     callHr($owner, '', $direct, 302, [], true);
-    $sent = LeaveRequest::where('idempotency_key',$direct['key'])->firstOrFail();
+    $sent = LeaveRequest::where('idempotency_key',$direct['request_id'])->firstOrFail();
     verify($sent->status->value === 'pending_approval' && $sent->approver_id === $boss->id
         && DB::table('hr_leave_audits')->where('record_id',$sent->id)->count() === 2 && $remaining() === 2,
         'direct submit and retry create one pending request with two history entries');
@@ -273,6 +276,20 @@ try {
     verify($sent->fresh()->status->value === 'approved' && $remaining() === 1, 'direct web send can be approved');
     verify(!str_contains(callHr($boss, '?status=pending_approval', null, 200, [], true), 'Gửi duyệt · Chờ duyệt'),
         'expired approval alerts no longer mislead manager');
+
+    // HR-FR-04: retained approver loses permission -> no new manager decision; HR reconciliation can reassign.
+    callHr($owner, "/$sent->id/cancel", $decision(3));
+    $boss->revokePermissionTo('employees.leave.approve');
+    $other->givePermissionTo(['employees.leave.approve', 'employees.leave.reassign']);
+    $reconcilePage = callHr($owner, "/$sent->id", null, 200, [], true);
+    verify(str_contains($reconcilePage, 'Chờ HR đối soát') && !str_contains($reconcilePage, "/$sent->id/refund"),
+        'unavailable retained approver reveals reconciliation instead of replacement actions');
+    callHr($boss, "/$sent->id/refund", $decision(4) + ['reviewed' => 1], 403);
+    callHr($other, "/$sent->id/reassign", ['request_id' => $key(), 'version' => $sent->fresh()->version,
+        'reason' => 'HR đối soát người duyệt', 'approver_id' => $other->id]);
+    verify($sent->fresh()->approver_id === $other->id, 'HR reassigns only an eligible retained approver');
+    callHr($other, "/$sent->id/refund", $decision($sent->fresh()->version) + ['reviewed' => 1]);
+    verify($sent->fresh()->status->value === 'cancelled', 'reassigned approver can finish the reconciliation');
     DB::table('system_modules')->where('code','Employees')->update(['enabled'=>false]);
     callHr($owner,"/$id",null,404);
     echo "OK Leave $count\n";

@@ -284,11 +284,11 @@
                                 @csrf
                                 <input type="hidden" name="version" value="{{ $employee->version }}">
                                 <div>
-                                    <label id="approve-label" for="approve-reason" class="mb-1 block text-xs font-semibold text-slate-700">Ghi chú xác nhận kích hoạt</label>
+                                    <label id="approve-label" for="approve-reason" class="mb-1 block text-xs font-semibold text-slate-700">Ghi chú phê duyệt (hồ sơ chỉ kích hoạt từ ngày vào làm {{ $employee->start_date?->format('d/m/Y') }})</label>
                                     <input id="approve-reason" type="text" name="reason" class="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
                                 </div>
                                 <button type="submit" class="min-h-[44px] w-full cursor-pointer rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
-                                    Xác nhận & Kích hoạt hồ sơ
+                                    Phê duyệt hồ sơ
                                 </button>
                             </form>
 

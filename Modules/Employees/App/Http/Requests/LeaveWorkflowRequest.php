@@ -9,9 +9,17 @@ use Illuminate\Foundation\Http\FormRequest;
 
 final class LeaveWorkflowRequest extends FormRequest
 {
+    /**
+     * API.md §1: the anti-duplication key comes from the `Idempotency-Key` header
+     * or a client supplied `request_id` (UUID). Body `key` / `idempotency_key` are rejected (422).
+     */
     protected function prepareForValidation(): void
     {
-        $this->merge(['key' => $this->header('Idempotency-Key') ?? $this->input('request_id', $this->input('key'))]);
+        $header = $this->header('Idempotency-Key');
+        if (is_string($header) && trim($header) !== '') {
+            $this->merge(['request_id' => trim($header)]);
+        }
+        $this->merge(['request_key' => $this->input('request_id')]);
     }
 
     public function authorize(): bool
@@ -24,11 +32,14 @@ final class LeaveWorkflowRequest extends FormRequest
         if ($this->route('record') !== null) {
             $action = $this->route('action');
             $rules = [
-                'key' => ['required', 'uuid'],
+                'request_key' => ['required', 'uuid'],
+                'key' => ['prohibited'],
+                'idempotency_key' => ['prohibited'],
                 'version' => ['required', 'integer', 'min:1'],
-                'reason' => [in_array($action, ['approve','reject','cancel','refund','retain','withdraw'], true)
+                'reason' => [in_array($action, ['approve','reject','cancel','refund','retain','withdraw','reassign'], true)
                     ? 'required' : 'nullable', 'string', 'max:500'],
                 'reviewed' => [$action === 'refund' ? 'accepted' : 'nullable'],
+                'approver_id' => [$action === 'reassign' ? 'required' : 'prohibited', 'integer', 'exists:users,id'],
             ];
             if ($action === 'submit' && $this->routeIs('modules.employees.leaves.decide')
                 && $this->hasAny(['start_date', 'end_date'])) {
@@ -39,7 +50,9 @@ final class LeaveWorkflowRequest extends FormRequest
 
         $common = [
             'employee_id' => ['required','uuid'],
-            'key' => ['required','uuid'],
+            'request_key' => ['required','uuid'],
+            'key' => ['prohibited'],
+            'idempotency_key' => ['prohibited'],
             'type_code' => ['required','string','max:64'],
             'request_reason' => ['required','string','max:500'],
         ];
@@ -75,6 +88,9 @@ final class LeaveWorkflowRequest extends FormRequest
     public function workflowData(): array
     {
         $data = $this->validated();
+        // Internal workflows key their idempotency rows as `key`.
+        $data['key'] = (string) $data['request_key'];
+        unset($data['request_key']);
         if (!isset($data['start_date'])) {
             return $data;
         }

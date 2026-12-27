@@ -8,6 +8,18 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreOnboardingRequest extends FormRequest
 {
+    /**
+     * API.md §1: the anti-duplication key comes from the `Idempotency-Key` header
+     * or a client supplied `request_id` (UUID). Body `key` / `idempotency_key` are rejected (422).
+     */
+    protected function prepareForValidation(): void
+    {
+        $header = $this->header('Idempotency-Key');
+        if (is_string($header) && trim($header) !== '') {
+            $this->merge(['request_id' => trim($header)]);
+        }
+    }
+
     public function authorize(): bool
     {
         return $this->user() !== null
@@ -20,7 +32,9 @@ class StoreOnboardingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idempotency_key' => ['required', 'string', 'min:8', 'max:100'],
+            'request_id' => ['required', 'uuid'],
+            'key' => ['prohibited'],
+            'idempotency_key' => ['prohibited'],
             'employee_code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/'],
             'full_name' => ['required', 'string', 'max:160'],
             'work_email' => ['required', 'email:rfc', 'max:160'],
@@ -46,5 +60,19 @@ class StoreOnboardingRequest extends FormRequest
             'pii.emergency_contact_name' => ['nullable', 'string', 'max:120'],
             'pii.emergency_contact_phone' => ['nullable', 'string', 'max:40'],
         ];
+    }
+
+    /**
+     * Validated payload mapped to the internal DTO field name.
+     *
+     * @return array<string, mixed>
+     */
+    public function payload(): array
+    {
+        $data = $this->validated();
+        $data['idempotency_key'] = (string) $data['request_id'];
+        unset($data['request_id']);
+
+        return $data;
     }
 }

@@ -6,7 +6,7 @@
     $labels = ['draft' => 'Bản nháp', 'pending_approval' => 'Chờ duyệt', 'approved' => 'Đã duyệt', 'rejected' => 'Từ chối', 'cancellation_requested' => 'Chờ đối soát hủy', 'cancelled' => 'Đã hủy'];
     $verbs = ['create'=>'Tạo bản nháp','submit'=>'Gửi duyệt','approve'=>'Phê duyệt','reject'=>'Từ chối',
         'withdraw'=>'Rút đơn','cancel'=>'Đề nghị hủy',
-        'refund'=>'Duyệt hủy và hoàn phép','retain'=>'Giữ đơn đã duyệt'];
+        'refund'=>'Duyệt hủy và hoàn phép','retain'=>'Giữ đơn đã duyệt','reassign'=>'Chỉ định người duyệt'];
 @endphp
 @include('employees::layouts.leave-flow')
 <section class="hr-flow">
@@ -21,6 +21,7 @@
 <small>{{ $item->employee->employee_code }} · Lần cập nhật {{ $item->version }}</small>
 <p>{{ $item->request_reason }}</p>
 @if($item->shift_conflict)<div class="note">Giao ca đã công bố. Cần đối soát với Planning, ca gốc vẫn được giữ.</div>@endif
+@if(!empty($reconciliation))<div class="note">Chờ HR đối soát người duyệt: {{ $reconciliation }}</div>@endif
 @if($preview)
 <p>Dự kiến theo bản nháp · <strong>{{ $preview['charge'] }} ngày phép</strong></p>
 @if($preview['issues'])
@@ -49,9 +50,10 @@
 @forelse($actions as $action)
 <form method="post" action="{{ route('modules.employees.leaves.decide',[$item->id,$action]) }}" class="mb-3 border-t pt-3">
 @csrf
-<input type="hidden" name="key" value="{{ Str::uuid() }}">
+<input type="hidden" name="request_id" value="{{ Str::uuid() }}">
 <input type="hidden" name="version" value="{{ $item->version }}">
 @if($action==='refund')<label><input type="checkbox" name="reviewed" value="1" required> Đã đối soát lịch làm và giao dịch trừ phép</label>@endif
+@if($action==='reassign')<label>Người duyệt mới<select name="approver_id" required>@foreach($reassignCandidates as $candidate)<option value="{{ $candidate['id'] }}">{{ $candidate['name'] }}</option>@endforeach</select></label>@endif
 @if($action === 'submit')
 @php
     $start = \Carbon\CarbonImmutable::parse($item->starts_at, 'UTC')->setTimezone(config('app.timezone'));

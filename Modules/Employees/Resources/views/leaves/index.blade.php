@@ -55,7 +55,7 @@
 <form class="panel" method="post" action="{{ route('modules.employees.leaves.store') }}">
 @csrf
 <h2>Tạo đơn nghỉ</h2>
-<input type="hidden" name="key" value="{{ Str::uuid() }}">
+<input type="hidden" name="request_id" value="{{ Str::uuid() }}">
 @if($options->isEmpty())<p class="note">Chưa có chính sách nghỉ được duyệt. Liên hệ nhân sự.</p>
 @else
 <input type="hidden" name="employee_id" value="{{ $mine->id }}">

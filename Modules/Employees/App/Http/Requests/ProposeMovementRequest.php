@@ -10,6 +10,18 @@ use Modules\Employees\App\Enums\MovementChangeType;
 
 class ProposeMovementRequest extends FormRequest
 {
+    /**
+     * API.md §1: the anti-duplication key comes from the `Idempotency-Key` header
+     * or a client supplied `request_id` (UUID). Body `key` / `idempotency_key` are rejected (422).
+     */
+    protected function prepareForValidation(): void
+    {
+        $header = $this->header('Idempotency-Key');
+        if (is_string($header) && trim($header) !== '') {
+            $this->merge(['request_id' => trim($header)]);
+        }
+    }
+
     public function authorize(): bool
     {
         return $this->user() !== null
@@ -22,7 +34,9 @@ class ProposeMovementRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idempotency_key' => ['required', 'string', 'min:8', 'max:100'],
+            'request_id' => ['required', 'uuid'],
+            'key' => ['prohibited'],
+            'idempotency_key' => ['prohibited'],
             'employee_id' => ['required', 'uuid'],
             'change_type' => ['required', 'string', Rule::in(MovementChangeType::values())],
             'target_company_id' => ['required', 'integer', 'min:1'],
@@ -36,5 +50,19 @@ class ProposeMovementRequest extends FormRequest
             'parent_movement_id' => ['nullable', 'uuid'],
             'attachment_document_id' => ['nullable', 'uuid'],
         ];
+    }
+
+    /**
+     * Validated payload mapped to the internal DTO field name.
+     *
+     * @return array<string, mixed>
+     */
+    public function payload(): array
+    {
+        $data = $this->validated();
+        $data['idempotency_key'] = (string) $data['request_id'];
+        unset($data['request_id']);
+
+        return $data;
     }
 }

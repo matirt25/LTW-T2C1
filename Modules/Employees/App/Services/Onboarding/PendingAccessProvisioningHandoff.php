@@ -11,9 +11,16 @@ use Modules\Employees\App\Contracts\AccessProvisioningHandoffContract;
 use Modules\Employees\App\Enums\HandoffStatus;
 use Modules\Employees\App\Models\Employee;
 use Modules\Employees\App\Models\IntegrationHandoff;
+use Modules\Employees\App\Services\EmployeeHandoff;
 
+/**
+ * HR-MF-01: activation handoffs (contract 2.0.0 envelope).
+ * Only raised at activation (start_date reached) — never at early approval.
+ */
 final class PendingAccessProvisioningHandoff implements AccessProvisioningHandoffContract
 {
+    private const REQUIREMENT = 'HR-MF-01';
+
     public function recordActivationHandoffs(Employee $employee, User $actor, string $eventId): array
     {
         $employee->loadMissing(['company', 'department', 'position']);
@@ -21,17 +28,12 @@ final class PendingAccessProvisioningHandoff implements AccessProvisioningHandof
         $handoffs = [];
 
         foreach ($targets as $target) {
-            $targetModule = (string) ($target['target_module'] ?? 'IdentityAccess');
+            $targetModule = strtolower((string) ($target['target_module'] ?? 'IdentityAccess'));
             $handoffType = (string) ($target['handoff_type'] ?? 'account_access_provisioning');
             $reason = (string) ($target['reason'] ?? 'TODO(G0): Downstream consumer chưa sẵn sàng; giữ pending.');
 
-            $idempotencyKey = sprintf(
-                'onboarding-activate:%s:%s:%s:v%d',
-                $targetModule,
-                $handoffType,
-                $employee->id,
-                $employee->version
-            );
+            $sourceVersion = (int) $employee->version;
+            $idempotencyKey = EmployeeHandoff::idempotencyKey($employee->id, $sourceVersion, $targetModule, $handoffType);
 
             $existing = IntegrationHandoff::query()
                 ->where('idempotency_key', $idempotencyKey)
@@ -44,10 +46,10 @@ final class PendingAccessProvisioningHandoff implements AccessProvisioningHandof
 
             // Strictly non-PII cross-module contract payload (HR-RQ-CORE-01 & Section 7)
             $payload = [
+                'employee_id' => $employee->id,
+                'source_version' => $sourceVersion,
                 'activation_event_id' => $eventId,
-                'source_employee_id' => $employee->id,
                 'employee_code' => $employee->employee_code,
-                'data_version' => $employee->version,
                 'company_code' => $employee->company?->code,
                 'department_code' => $employee->department?->code,
                 'position_code' => $employee->position?->code,
@@ -58,17 +60,27 @@ final class PendingAccessProvisioningHandoff implements AccessProvisioningHandof
                 'status' => $employee->status->value,
             ];
 
+            $handoffEventId = (string) Str::uuid();
+
             try {
                 $handoffs[] = IntegrationHandoff::query()->create([
-                    'event_id' => (string) Str::uuid(),
+                    'event_id' => $handoffEventId,
                     'source_employee_id' => $employee->id,
                     'target_module' => $targetModule,
                     'handoff_type' => $handoffType,
-                    'source_version' => $employee->version,
+                    'source_version' => $sourceVersion,
                     'idempotency_key' => $idempotencyKey,
                     'status' => HandoffStatus::Pending,
                     'status_reason' => $reason,
-                    'payload' => $payload,
+                    'payload' => EmployeeHandoff::envelope(
+                        eventId: $handoffEventId,
+                        target: $targetModule,
+                        eventType: $handoffType,
+                        occurredAt: EmployeeHandoff::timestamp(),
+                        requirement: self::REQUIREMENT,
+                        sourceId: (string) $employee->id,
+                        payload: $payload,
+                    ),
                     'requested_by' => $actor->id,
                 ]);
             } catch (UniqueConstraintViolationException) {

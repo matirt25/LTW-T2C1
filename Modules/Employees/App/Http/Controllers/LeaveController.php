@@ -12,6 +12,7 @@ use Modules\Employees\App\Models\LeaveRequest;
 use Modules\Employees\App\Policies\LeavePolicy;
 use Modules\Employees\App\Services\Leave\LeaveDays;
 use Modules\Employees\App\Services\Leave\LeaveWorkflow;
+use Modules\Employees\App\Services\EmployeeHandoff;
 
 final class LeaveController
 {
@@ -80,7 +81,7 @@ final class LeaveController
         $item = $this->find($request, $record);
         $actions = $this->policy->actions($request->user(), $item);
         $history = DB::table('hr_leave_audits')->where('record_id', $record)->orderByDesc('version')->get();
-        $sync = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', 'leave:'.$record.':%')
+        $sync = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', EmployeeHandoff::keyPrefix($record).'%')
             ->orderByDesc('source_version')->get(['target_module','status','status_reason','source_version']);
         if ($request->expectsJson()) {
             return WorkflowResponses::success($this->summary($item) + ['actions' => $actions, 'sync' => $sync]);
@@ -89,7 +90,16 @@ final class LeaveController
             ->orderBy('created_at')->orderBy('reason_code')->get();
         $mine = $this->policy->staff($request->user());
         $preview = in_array('submit', $actions, true) ? $this->workflow->preview($item) : null;
-        return view('employees::leaves.show', compact('item','actions','history','sync','entries','mine','preview'));
+        $reconciliation = $this->workflow->approverReconciliationNote($item);
+        $reassignCandidates = collect();
+        if (in_array('reassign', $actions, true)) {
+            $reassignCandidates = \Modules\Employees\App\Models\Employee::query()
+                ->where('company_id', $mine->company_id)->where('status', 'active')->whereNotNull('user_id')->with('user')
+                ->get()->filter(fn ($e) => $e->id !== $item->employee_id && $e->user
+                    && $e->user->can('access Employees') && $e->user->can('employees.leave.approve'))
+                ->map(fn ($e) => ['id' => $e->user_id, 'name' => $e->full_name])->values();
+        }
+        return view('employees::leaves.show', compact('item','actions','history','sync','entries','mine','preview','reconciliation','reassignCandidates'));
     }
 
     public function store(LeaveWorkflowRequest $request)
@@ -129,6 +139,9 @@ final class LeaveController
     {
         return $item->only(['id','employee_id','type_code','version','status',
             'starts_at','ends_at','timezone','charged_minutes','shift_conflict','approver_id'])
-            + ['charged_days' => LeaveDays::fromLedger($item->charged_minutes)];
+            + [
+                'charged_days' => LeaveDays::fromLedger($item->charged_minutes),
+                'approver_reconciliation' => $this->workflow->approverReconciliationNote($item),
+            ];
     }
 }

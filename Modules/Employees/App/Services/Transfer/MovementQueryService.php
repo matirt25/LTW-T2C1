@@ -98,7 +98,11 @@ final class MovementQueryService
             ->where('handoff_type', 'organization_movement_sync')
             ->latest()
             ->get()
-            ->filter(static fn (IntegrationHandoff $h): bool => ($h->payload['movement_id'] ?? null) === $movement->id)
+            ->filter(static function (IntegrationHandoff $h) use ($movement): bool {
+                $payload = is_array($h->payload) ? $h->payload : [];
+                $inner = is_array($payload['payload'] ?? null) ? $payload['payload'] : $payload;
+                return ($inner['movement_id'] ?? $payload['movement_id'] ?? $payload['source_id'] ?? null) === $movement->id;
+            })
             ->values();
     }
 

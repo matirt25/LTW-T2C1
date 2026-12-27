@@ -8,8 +8,8 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Employees\App\DTOs\ProposeMovementData;
+use Modules\Employees\App\Http\MovementResponses;
 use Modules\Employees\App\Http\Requests\ApplyMovementRequest;
 use Modules\Employees\App\Http\Requests\ApproveMovementRequest;
 use Modules\Employees\App\Http\Requests\CancelMovementRequest;
@@ -26,14 +26,16 @@ final class MovementApiController extends Controller
         private readonly MovementQueryService $queries,
     ) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
-        return EmployeeMovementResource::collection(
-            $this->queries->paginateVisible(
-                user: $request->user(),
-                search: trim((string) $request->query('q', '')),
-                status: trim((string) $request->query('status', '')),
-                changeType: trim((string) $request->query('change_type', '')),
+        return MovementResponses::collection(
+            EmployeeMovementResource::collection(
+                $this->queries->paginateVisible(
+                    user: $request->user(),
+                    search: trim((string) $request->query('q', '')),
+                    status: trim((string) $request->query('status', '')),
+                    changeType: trim((string) $request->query('change_type', '')),
+                )
             )
         );
     }
@@ -42,23 +44,23 @@ final class MovementApiController extends Controller
     {
         $movement = $this->service->propose(
             $request->user(),
-            ProposeMovementData::fromArray($request->validated()),
+            ProposeMovementData::fromArray($request->payload()),
         );
 
-        return (new EmployeeMovementResource($movement))->response()->setStatusCode(201);
+        return MovementResponses::resource(new EmployeeMovementResource($movement), 201);
     }
 
-    public function show(Request $request, string $movementId): EmployeeMovementResource
+    public function show(Request $request, string $movementId): JsonResponse
     {
         $movement = $this->queries->loadDetailForUser(
             $request->user(),
             $this->queries->findMovementOrFail($movementId)
         );
 
-        return new EmployeeMovementResource($movement);
+        return MovementResponses::resource(new EmployeeMovementResource($movement));
     }
 
-    public function approve(ApproveMovementRequest $request, string $movementId): EmployeeMovementResource
+    public function approve(ApproveMovementRequest $request, string $movementId): JsonResponse
     {
         $validated = $request->validated();
         $updated = $this->service->approve(
@@ -69,10 +71,10 @@ final class MovementApiController extends Controller
             reconciliationNote: $validated['reconciliation_note'] ?? null,
         );
 
-        return new EmployeeMovementResource($updated);
+        return MovementResponses::resource(new EmployeeMovementResource($updated));
     }
 
-    public function reject(RejectMovementRequest $request, string $movementId): EmployeeMovementResource
+    public function reject(RejectMovementRequest $request, string $movementId): JsonResponse
     {
         $validated = $request->validated();
         $updated = $this->service->reject(
@@ -82,10 +84,10 @@ final class MovementApiController extends Controller
             (string) $validated['reason'],
         );
 
-        return new EmployeeMovementResource($updated);
+        return MovementResponses::resource(new EmployeeMovementResource($updated));
     }
 
-    public function cancel(CancelMovementRequest $request, string $movementId): EmployeeMovementResource
+    public function cancel(CancelMovementRequest $request, string $movementId): JsonResponse
     {
         $validated = $request->validated();
         $updated = $this->service->cancel(
@@ -95,10 +97,10 @@ final class MovementApiController extends Controller
             (string) $validated['reason'],
         );
 
-        return new EmployeeMovementResource($updated);
+        return MovementResponses::resource(new EmployeeMovementResource($updated));
     }
 
-    public function apply(ApplyMovementRequest $request, string $movementId): EmployeeMovementResource
+    public function apply(ApplyMovementRequest $request, string $movementId): JsonResponse
     {
         $validated = $request->validated();
         $updated = $this->service->applyDueMovement(
@@ -107,14 +109,19 @@ final class MovementApiController extends Controller
             (int) $validated['version'],
         );
 
-        return new EmployeeMovementResource($updated);
+        return MovementResponses::resource(new EmployeeMovementResource($updated));
     }
 
     public function historyReport(Request $request): JsonResponse
     {
         $asOfDate = trim((string) $request->query('as_of_date', CarbonImmutable::today()->toDateString()));
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $asOfDate)) {
-            return response()->json(['message' => 'Định dạng as_of_date phải là YYYY-MM-DD.'], 422);
+            return MovementResponses::error(
+                code: MovementResponses::errorCodeFor(422),
+                message: 'Định dạng as_of_date phải là YYYY-MM-DD.',
+                fields: ['as_of_date' => ['Định dạng as_of_date phải là YYYY-MM-DD.']],
+                status: 422,
+            );
         }
 
         $employeeId = trim((string) $request->query('employee_id', ''));
@@ -124,9 +131,6 @@ final class MovementApiController extends Controller
             employeeId: $employeeId !== '' ? $employeeId : null,
         );
 
-        return response()->json([
-            'as_of_date' => $report['as_of_date'],
-            'data' => $report['records'],
-        ]);
+        return MovementResponses::success($report['records'], ['as_of_date' => $report['as_of_date']]);
     }
 }

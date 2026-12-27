@@ -9,9 +9,17 @@ use Illuminate\Foundation\Http\FormRequest;
 
 final class ContractWorkflowRequest extends FormRequest
 {
+    /**
+     * API.md §1: the anti-duplication key comes from the `Idempotency-Key` header
+     * or a client supplied `request_id` (UUID). Body `key` / `idempotency_key` are rejected (422).
+     */
     protected function prepareForValidation(): void
     {
-        $this->merge(['key' => $this->header('Idempotency-Key') ?? $this->input('request_id', $this->input('key'))]);
+        $header = $this->header('Idempotency-Key');
+        if (is_string($header) && trim($header) !== '') {
+            $this->merge(['request_id' => trim($header)]);
+        }
+        $this->merge(['request_key' => $this->input('request_id')]);
     }
 
     public function authorize(): bool
@@ -24,7 +32,9 @@ final class ContractWorkflowRequest extends FormRequest
         if ($this->route('record') !== null) {
             $action = $this->route('action');
             return [
-                'key' => ['required', 'uuid'],
+                'request_key' => ['required', 'uuid'],
+                'key' => ['prohibited'],
+                'idempotency_key' => ['prohibited'],
                 'version' => ['required', 'integer', 'min:1'],
                 'reason' => [in_array($action, ['approve','reject','withdraw'], true)
                     ? 'required' : 'nullable', 'string', 'max:500'],
@@ -37,7 +47,9 @@ final class ContractWorkflowRequest extends FormRequest
         $format = $this->routeIs('modules.employees.contracts.store') ? 'd/m/Y' : 'Y-m-d';
         return [
             'employee_id' => ['required','uuid'],
-            'key' => ['required','uuid'],
+            'request_key' => ['required','uuid'],
+            'key' => ['prohibited'],
+            'idempotency_key' => ['prohibited'],
             'template_ref' => ['required','string','max:100'],
             'valid_from' => ['bail', 'required', 'string', 'date_format:'.$format],
             'valid_to' => ['bail', 'nullable', 'string', 'date_format:'.$format, 'after_or_equal:valid_from'],
@@ -59,9 +71,12 @@ final class ContractWorkflowRequest extends FormRequest
         ];
     }
 
-    public function draftData(): array
+    public function workflowData(): array
     {
         $data = $this->validated();
+        // Internal workflows key their idempotency rows as `key`.
+        $data['key'] = (string) $data['request_key'];
+        unset($data['request_key']);
         if ($this->routeIs('modules.employees.contracts.store')) {
             foreach (['valid_from', 'valid_to'] as $field) {
                 if (isset($data[$field])) {

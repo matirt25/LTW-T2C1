@@ -58,7 +58,7 @@ final class MovementController extends Controller
 
         return view('employees::transfers.create', [
             ...$this->queries->formOptions($request->user()),
-            'idempotencyKey' => (string) Str::uuid(),
+            'requestId' => (string) Str::uuid(),
             'parentMovement' => $parentMovement,
         ]);
     }
@@ -68,7 +68,7 @@ final class MovementController extends Controller
         try {
             $movement = $this->service->propose(
                 $request->user(),
-                ProposeMovementData::fromArray($request->validated())
+                ProposeMovementData::fromArray($request->payload())
             );
         } catch (MovementConflictException $e) {
             return back()->withInput()->withErrors(['effective_date' => $e->getMessage()]);

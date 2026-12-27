@@ -313,24 +313,53 @@ try {
     hrCheck($resubmitted->version === 5 && $resubmitted->onboarding_stage === OnboardingStage::PendingApproval, '3.5 Resubmitted at v5');
 
     // Concurrent approval check: Person A approves v5 -> succeeds (v6); Person B approving stale v5 -> 409!
+    // HR-FR-01 (contract 2.0.0): approving before start_date records the decision only.
+    $approvedEarly = $service->approve($approverUser, $resubmitted, 5, 'Phe duyet tiep nhan chinh thuc');
+    hrCheck($approvedEarly->status === EmployeeStatus::PendingOnboarding
+        && $approvedEarly->onboarding_stage === OnboardingStage::Approved
+        && $approvedEarly->activated_at === null
+        && $approvedEarly->version === 6, '3.6 Early approval keeps pending_onboarding + approved at v6 without activated_at');
+    hrCheck(IntegrationHandoff::query()->where('source_employee_id', $approvedEarly->id)->doesntExist(),
+        '3.6b No access-provisioning handoff is raised before start_date');
+
+    hrExpectConflict(
+        fn () => $service->approve($approverUser, $resubmitted, 5, 'Concurrent second approve'),
+        '3.7 Second concurrent approver using stale version 5 gets 409 conflict'
+    );
+
     $firedEvents = [];
     Event::listen(EmployeeOnboardingActivated::class, static function (EmployeeOnboardingActivated $e) use (&$firedEvents): void {
         $firedEvents[] = $e;
     });
 
-    $activated = $service->approveAndActivate($approverUser, $resubmitted, 5, 'Phe duyet tiep nhan chinh thuc');
-    hrCheck($activated->status === EmployeeStatus::Active && $activated->onboarding_stage === OnboardingStage::Approved && $activated->version === 6, '3.6 First approver activates profile to active at v6');
+    // start_date (2027-01-05) drives activation — never earlier.
+    $service->activateDueOnboardings(\Carbon\CarbonImmutable::parse('2027-01-04'));
+    $approvedEarly->refresh();
+    hrCheck($approvedEarly->status === EmployeeStatus::PendingOnboarding && $approvedEarly->activated_at === null,
+        '3.7b Not activated before start_date');
 
-    hrExpectConflict(
-        fn () => $service->approveAndActivate($approverUser, $resubmitted, 5, 'Concurrent second approve'),
-        '3.7 Second concurrent approver using stale version 5 gets 409 conflict'
-    );
+    $service->activateDueOnboardings(\Carbon\CarbonImmutable::parse('2027-01-05'));
+    $activated = $approvedEarly->fresh();
+    hrCheck($activated->status === EmployeeStatus::Active && $activated->onboarding_stage === OnboardingStage::Approved
+        && $activated->activated_at !== null && $activated->version === 7,
+        '3.7c Activated on start_date with activated_at recorded at v7');
 
     // Verify pending integration handoffs (NOT mocked as confirmed)
     $handoffs = IntegrationHandoff::query()->where('source_employee_id', $activated->id)->get();
     hrCheck($handoffs->count() >= 1, '3.8 Integration handoff records created on activation');
     hrCheck($handoffs->every(static fn (IntegrationHandoff $h): bool => $h->status === HandoffStatus::Pending), '3.9 Handoffs stay pending (never mocked confirmed)');
-    hrCheck($handoffs->every(static fn (IntegrationHandoff $h): bool => $h->source_version === 6 && ($h->payload['source_employee_id'] ?? null) === $activated->id), '3.10 Handoff payload contains source_employee_id, event_id, and data_version');
+    hrCheck($handoffs->every(static fn (IntegrationHandoff $h): bool => $h->source_version === 7
+        && ($h->payload['contract_version'] ?? null) === '2.0.0'
+        && ($h->payload['event_id'] ?? null) === $h->event_id
+        && ($h->payload['source'] ?? null) === 'employees'
+        && ($h->payload['target'] ?? null) === strtolower((string) $h->target_module)
+        && ($h->payload['requirement'] ?? null) === 'HR-MF-01'
+        && ($h->payload['source_id'] ?? null) === $activated->id
+        && !empty($h->payload['occurred_at']) && str_ends_with((string) $h->payload['occurred_at'], 'Z')
+        && ($h->payload['payload']['employee_id'] ?? null) === $activated->id
+        && ($h->payload['payload']['source_version'] ?? null) === 7
+        && $h->idempotency_key === 'employees:'.$activated->id.':v7:'.strtolower((string) $h->target_module).':'.$h->handoff_type),
+        '3.10 Handoff carries the shared 2.0.0 envelope, UUID employee_id and source-version idempotency key');
 
     // =========================================================================
     // TEST 4: Consent Guardrail (HR-RQ-CORE-01) — resume without consent NOT AI-eligible
@@ -392,7 +421,7 @@ try {
     // 5.7 Separation of duties: employee cannot self-approve even if given approve permission
     $employeeUser->givePermissionTo('employees.onboarding.approve');
     $employeeUser->refresh();
-    hrExpectForbidden(fn () => $service->approveAndActivate($employeeUser, $activated, 6), '5.12 Employee cannot self-approve own onboarding');
+    hrExpectForbidden(fn () => $service->approve($employeeUser, $activated, $activated->version), '5.12 Employee cannot self-approve own onboarding');
 
     // =========================================================================
     // TEST 6: Module Disabled Check (EnsureModuleIsActive -> 404)
@@ -411,14 +440,22 @@ try {
     hrCheck(in_array('onboarding.submitted', $actions, true), '7.2 Audit recorded onboarding.submitted');
     hrCheck(in_array('onboarding.rejected', $actions, true), '7.3 Audit recorded onboarding.rejected');
     hrCheck(in_array('onboarding.activated', $actions, true), '7.4 Audit recorded onboarding.activated');
+    $approvalAudit = $audits->firstWhere('action', 'onboarding.approved');
+    hrCheck(
+        $approvalAudit !== null
+        && $approvalAudit->actor_id === $approverUser->id
+        && $approvalAudit->from_status === EmployeeStatus::PendingOnboarding->value
+        && $approvalAudit->to_status === EmployeeStatus::PendingOnboarding->value
+        && $approvalAudit->to_stage === OnboardingStage::Approved->value
+        && $approvalAudit->reason === 'Phe duyet tiep nhan chinh thuc',
+        '7.5 Approval audit captures actor, before/after state, and reason without early activation'
+    );
     $activationAudit = $audits->firstWhere('action', 'onboarding.activated');
     hrCheck(
         $activationAudit !== null
-        && $activationAudit->actor_id === $approverUser->id
         && $activationAudit->from_status === EmployeeStatus::PendingOnboarding->value
-        && $activationAudit->to_status === EmployeeStatus::Active->value
-        && $activationAudit->reason === 'Phe duyet tiep nhan chinh thuc',
-        '7.5 Activation audit captures actor, timestamp, before/after status, and reason'
+        && $activationAudit->to_status === EmployeeStatus::Active->value,
+        '7.5b Activation audit records the pending_onboarding → active transition on start_date'
     );
 
     // Audit immutability guard
@@ -441,6 +478,11 @@ try {
     hrCheck($unit->test_employee_status_transitions(), '8.1 Unit: status transitions');
     hrCheck($unit->test_creation_hash_is_deterministic_across_key_order(), '8.2 Unit: deterministic creation hash');
     hrCheck($unit->test_resume_requires_explicit_consent_for_ai_pipeline(), '8.3 Unit: resume consent guardrail');
+
+    $handoffUnit = new Modules\Employees\Tests\Unit\HandoffEnvelopeRulesTest;
+    hrCheck($handoffUnit->test_envelope_carries_the_shared_2_0_0_fields(), '8.3b Unit: shared 2.0.0 handoff envelope');
+    hrCheck($handoffUnit->test_idempotency_key_depends_only_on_source_version_target_and_event_type(), '8.3c Unit: source-version-target-event idempotency key');
+    hrCheck($handoffUnit->test_long_event_types_still_produce_a_stable_key_within_column_length(), '8.3d Unit: stable key length');
 
     $apiAs = static function (?User $user, string $uri, string $method = 'GET'): Symfony\Component\HttpFoundation\Response {
         global $kernel;
@@ -471,6 +513,28 @@ try {
     SystemModule::where('code', 'Employees')->update(['enabled' => true]);
 
     hrCheck(Http::recorded()->isEmpty(), '8.9 Zero outbound HTTP calls');
+
+    // 8.10 API.md §1: the anti-duplication key comes from Idempotency-Key or request_id only.
+    Auth::forgetGuards();
+    Auth::guard('web')->setUser($hrUser);
+    $storeReq = Illuminate\Http\Request::create(
+        'http://localhost/api/modules/employees/onboarding',
+        'POST',
+        ['key' => (string) Str::uuid(), 'idempotency_key' => (string) Str::uuid()],
+        [],
+        [],
+        ['HTTP_ACCEPT' => 'application/json']
+    );
+    $storeReq->setUserResolver(static fn () => $hrUser);
+    $storeResp = $kernel->handle($storeReq);
+    $storeJson = json_decode($storeResp->getContent(), true, 512, JSON_THROW_ON_ERROR);
+    hrCheck(
+        $storeResp->getStatusCode() === 422
+        && isset($storeJson['error']['fields']['key'], $storeJson['error']['fields']['idempotency_key'])
+        && ! empty($storeJson['error']['code']) && ! empty($storeJson['error']['trace_id'])
+        && ($storeJson['error']['retryable'] ?? null) === false,
+        '8.10 Body key/idempotency_key rejected with 422 in the standard error envelope'
+    );
 
     echo "PASS: HR-FR-01 / HR-AC-01 verified ({$assertions} assertions passed; test data rolled back).".PHP_EOL;
 } finally {

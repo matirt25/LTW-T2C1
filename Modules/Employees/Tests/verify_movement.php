@@ -277,14 +277,29 @@ try {
     // Planning handoff recorded as `pending` in `emp_integration_handoffs`
     $planningHandoffs = IntegrationHandoff::query()
         ->where('source_employee_id', $employee->id)
-        ->where('target_module', 'Planning')
+        ->where('target_module', 'planning')
         ->where('handoff_type', 'organization_movement_sync')
         ->get();
     mvCheck($planningHandoffs->count() === 1, '1.12 Planning movement handoff recorded once');
+    $planningPayload = $planningHandoffs->first()->payload;
     mvCheck(
         $planningHandoffs->first()->status === HandoffStatus::Pending
-        && ($planningHandoffs->first()->payload['effective_date'] ?? null) === '2026-12-25',
+        && ($planningPayload['payload']['effective_date'] ?? null) === '2026-12-25',
         '1.13 Planning handoff stays pending (never mocked confirmed) with effective_date & version'
+    );
+    mvCheck(
+        ($planningPayload['contract_version'] ?? null) === '2.0.0'
+        && ($planningPayload['event_id'] ?? null) === $planningHandoffs->first()->event_id
+        && ($planningPayload['source'] ?? null) === 'employees'
+        && ($planningPayload['target'] ?? null) === 'planning'
+        && ($planningPayload['event_type'] ?? null) === 'organization_movement_sync'
+        && ($planningPayload['requirement'] ?? null) === 'HR-MF-02'
+        && ($planningPayload['source_id'] ?? null) === $mov1->id
+        && ! empty($planningPayload['occurred_at']) && str_ends_with((string) $planningPayload['occurred_at'], 'Z')
+        && ($planningPayload['payload']['employee_id'] ?? null) === $employee->id
+        && ($planningPayload['payload']['source_version'] ?? null) === $planningHandoffs->first()->source_version
+        && $planningHandoffs->first()->idempotency_key === 'employees:'.$mov1->id.':v'.$planningHandoffs->first()->source_version.':planning:organization_movement_sync',
+        '1.14 Planning handoff carries the shared 2.0.0 envelope and source-version idempotency key'
     );
 
     // =========================================================================
@@ -413,6 +428,8 @@ try {
     $apiHist = mvHttpAs($hrUser, '/api/modules/employees/reports/history?as_of_date=2026-06-15&employee_id='.$employee->id, 'application/json');
     $apiHistJson = json_decode($apiHist->getContent(), true, 512, JSON_THROW_ON_ERROR);
     mvCheck($apiHist->getStatusCode() === 200 && ($apiHistJson['data'][0]['department_code'] ?? null) === 'ENG', '6.5 API history report returns exact past structure');
+    mvCheck(Str::isUuid((string) ($apiHistJson['meta']['request_id'] ?? '')) && ($apiHistJson['meta']['version'] ?? null) === '2.0.0',
+        '6.5b API history report carries meta.request_id (UUID) and meta.version 2.0.0');
 
     // Audit immutability
     $audit = MovementAudit::query()->where('movement_id', $mov1->id)->firstOrFail();

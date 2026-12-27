@@ -17,7 +17,7 @@ enum OnboardingStage: string
             self::Draft => 'Đang thu thập hồ sơ',
             self::PendingApproval => 'Chờ duyệt tiếp nhận',
             self::Rejected => 'Bị từ chối / cần điều chỉnh',
-            self::Approved => 'Đã duyệt & kích hoạt',
+            self::Approved => 'Đã duyệt (chờ kích hoạt theo ngày vào làm)',
         };
     }
 

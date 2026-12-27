@@ -60,7 +60,7 @@ final class OnboardingController extends Controller
         return view('employees::onboarding.create', [
             ...$this->queries->formOptions(),
             'checklistDefinitions' => (array) config('employees_options.required_checklist_items', []),
-            'idempotencyKey' => (string) Str::uuid(),
+            'requestId' => (string) Str::uuid(),
         ]);
     }
 
@@ -69,7 +69,7 @@ final class OnboardingController extends Controller
         try {
             $employee = $this->service->create(
                 $request->user(),
-                CreateOnboardingData::fromArray($request->validated()),
+                CreateOnboardingData::fromArray($request->payload()),
             );
         } catch (OnboardingConflictException $e) {
             return back()->withInput()->withErrors(['onboarding' => $e->getMessage()]);
@@ -143,14 +143,19 @@ final class OnboardingController extends Controller
         $validated = $request->validated();
 
         try {
-            $this->service->approveAndActivate($request->user(), $employee, (int) $validated['version'], $validated['reason'] ?? null);
+            $updated = $this->service->approve($request->user(), $employee, (int) $validated['version'], $validated['reason'] ?? null);
         } catch (OnboardingConflictException $e) {
             return back()->withErrors(['version' => $e->getMessage()]);
         }
 
+        $message = $updated->status === EmployeeStatus::Active
+            ? 'Đã phê duyệt và kích hoạt hồ sơ nhân viên và tạo yêu cầu bàn giao cấp quyền (trạng thái pending).'
+            : 'Đã phê duyệt hồ sơ. Hồ sơ vẫn ở trạng thái chờ tiếp nhận và chỉ kích hoạt vào ngày vào làm '
+                .($updated->start_date?->format('d/m/Y') ?? '').'.';
+
         return redirect()
             ->route('modules.employees.onboarding.show', $employee->id)
-            ->with('status', 'Đã xác nhận kích hoạt hồ sơ nhân viên và tạo yêu cầu bàn giao cấp quyền (trạng thái pending).');
+            ->with('status', $message);
     }
 
     public function reject(RejectOnboardingRequest $request, string $employeeId): RedirectResponse

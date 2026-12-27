@@ -35,7 +35,7 @@
     <form method="post" action="{{ route('modules.employees.onboarding.store') }}" aria-labelledby="create-onboarding-form-title" class="space-y-8 rounded-xl border border-slate-200 bg-white p-6">
         @csrf
         <span id="create-onboarding-form-title" class="sr-only">Biểu mẫu tạo hồ sơ tiếp nhận nhân viên mới</span>
-        <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
+        <input type="hidden" name="request_id" value="{{ old('request_id', $requestId) }}">
 
         <fieldset class="space-y-4">
             <legend class="text-base font-semibold text-slate-900">1. Thông tin định danh & công việc</legend>

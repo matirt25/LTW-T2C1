@@ -12,6 +12,7 @@ Route::name('api.modules.employees.')
 
 Route::prefix('onboarding')
     ->name('api.modules.employees.onboarding.')
+    ->middleware(\Modules\Employees\App\Http\OnboardingResponses::class)
     ->group(function (): void {
         Route::get('/', [OnboardingApiController::class, 'index'])->name('index');
         Route::post('/', [OnboardingApiController::class, 'store'])->name('store');
@@ -27,6 +28,7 @@ Route::prefix('onboarding')
 
 Route::prefix('transfers')
     ->name('api.modules.employees.transfers.')
+    ->middleware(\Modules\Employees\App\Http\MovementResponses::class)
     ->group(function (): void {
         Route::get('/', [MovementApiController::class, 'index'])->name('index');
         Route::post('/', [MovementApiController::class, 'store'])->name('store');
@@ -38,6 +40,7 @@ Route::prefix('transfers')
     });
 
 Route::get('/reports/history', [MovementApiController::class, 'historyReport'])
+    ->middleware(\Modules\Employees\App\Http\MovementResponses::class)
     ->name('api.modules.employees.reports.history');
 
 Route::name('api.modules.employees.')

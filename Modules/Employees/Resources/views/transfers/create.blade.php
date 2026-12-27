@@ -41,7 +41,7 @@
     <form method="post" action="{{ route('modules.employees.transfers.store') }}" aria-labelledby="create-movement-title" class="space-y-8 rounded-xl border border-slate-200 bg-white p-6">
         @csrf
         <span id="create-movement-title" class="sr-only">Biểu mẫu đề nghị điều chuyển nhân sự</span>
-        <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
+        <input type="hidden" name="request_id" value="{{ old('request_id', $requestId) }}">
         @if ($parentMovement)
             <input type="hidden" name="parent_movement_id" value="{{ $parentMovement->id }}">
         @endif

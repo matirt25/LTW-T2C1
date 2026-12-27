@@ -16,6 +16,7 @@ use Modules\Employees\App\Policies\LeavePolicy;
 
 final class LeaveWorkflow
 {
+    public const RECONCILIATION_NOTE = 'Người duyệt ban đầu không còn active cùng công ty hoặc không còn quyền duyệt: đơn chờ HR đối soát, giữ nguyên approver_id ban đầu và không tự gán người thay thế.';
 
     public function __construct(private LeavePolicy $policy, private LeaveDraftService $drafts) {}
 
@@ -74,6 +75,7 @@ final class LeaveWorkflow
             abort_unless(in_array($action, $this->policy->actions($actor, $item), true)
                 && $action !== 'renew', 403);
             $before = $item->status->value;
+            $note = null;
             if ($action === 'submit' && isset($data['starts_at'])) {
                 $start = CarbonImmutable::parse($data['starts_at'])->utc()->toDateTimeString();
                 $end = CarbonImmutable::parse($data['ends_at'])->utc()->toDateTimeString();
@@ -86,13 +88,13 @@ final class LeaveWorkflow
                     $item->timezone = $data['timezone'];
                 }
             }
-            $this->transition($item, $action, $data, $actor);
+            $this->transition($item, $action, $data, $actor, $note);
             $item->version++;
             if (in_array($action, ['approve','refund'], true)) {
                 $this->handoff($item, $actor, $action);
             }
             $item->save();
-            $this->audit($item, $actor, $action, $before, $data);
+            $this->audit($item, $actor, $action, $before, $data, $note);
             return $item;
         });
     }
@@ -116,22 +118,40 @@ final class LeaveWorkflow
         $item->request_reason = $data['request_reason'];
     }
 
-    private function transition(LeaveRequest $item, string $action, array $data, User $actor): void
+    private function transition(LeaveRequest $item, string $action, array $data, User $actor, ?string &$note = null): void
     {
-        if (in_array($action, ['submit','approve'], true)) {
-            $manager = Employee::whereKey($item->employee->manager_id)->where('status', 'active')
-                ->where('company_id', $item->employee->company_id)->first()?->user;
-            abort_unless($manager && $manager->id !== $item->employee->user_id
-                && $manager->can('access Employees') && $manager->can('employees.leave.approve'),
-                422, 'Chưa có quản lý đủ quyền duyệt.');
-            if ($action === 'approve') {
-                abort_unless($manager->id === $actor->id, 403);
+        $note = null;
+        if ($action === 'submit') {
+            // HR-FR-04: assign the approver once; never reassign a retained approver to the current manager.
+            if ($item->approver_id === null) {
+                $manager = $this->managerApprover($item);
+                abort_unless($manager !== null, 422, 'Chưa có quản lý đủ quyền duyệt.');
+                $item->approver_id = $manager->id;
+            } elseif ($this->approverUnavailable($item)) {
+                $note = self::RECONCILIATION_NOTE;
             }
-            $item->approver_id = $manager->id;
             $this->checkEligibility($item);
-            if ($action === 'approve') {
-                $this->adjust($item, -$item->charged_minutes, $action, $data['key']);
-            }
+        }
+        if (in_array($action, ['approve', 'reject', 'refund', 'retain'], true)) {
+            // Only the retained approver may decide while still eligible; no silent replacement.
+            abort_unless($item->approver_id !== null && (int) $item->approver_id === (int) $actor->id, 403);
+            abort_unless($this->approverStillEligible($item, (int) $actor->id), 403);
+        }
+        if ($action === 'approve') {
+            $this->checkEligibility($item);
+            $this->adjust($item, -$item->charged_minutes, $action, $data['key']);
+        }
+        if ($action === 'reassign') {
+            abort_unless($this->approverUnavailable($item), 409, 'Chỉ chỉ định người duyệt khi người duyệt gốc không còn đủ thẩm quyền.');
+            $newId = (int) ($data['approver_id'] ?? 0);
+            $employee = Employee::query()->whereKey($item->employee_id)->first();
+            abort_if($newId <= 0 || $employee === null || (int) $employee->user_id === $newId, 422, 'Người duyệt mới không hợp lệ.');
+            $profile = Employee::query()->where('user_id', $newId)->where('status', 'active')
+                ->where('company_id', $employee->company_id)->first();
+            abort_unless($profile?->user && $profile->user->can('access Employees')
+                && $profile->user->can('employees.leave.approve'), 422, 'Người duyệt mới không đủ quyền.');
+            $item->approver_id = $newId;
+            $note = 'HR đã chỉ định lại người duyệt hợp lệ cho đơn này.';
         }
         if ($action === 'refund') {
             abort_unless(!empty($data['reviewed']), 422, 'Cần xác nhận đối soát.');
@@ -149,6 +169,7 @@ final class LeaveWorkflow
             'reject' => LeaveStatus::Rejected,
             'cancel' => LeaveStatus::CancellationRequested,
             'refund', 'withdraw' => LeaveStatus::Cancelled,
+            'reassign' => $item->status,
         };
     }
 
@@ -221,22 +242,89 @@ final class LeaveWorkflow
         ]);
     }
 
-    private function audit(LeaveRequest $item, ?User $actor, string $action, ?string $before, array $data): void
+    private function audit(LeaveRequest $item, ?User $actor, string $action, ?string $before, array $data, ?string $note = null): void
     {
+        $reason = trim((string) ($data['reason'] ?? ''));
+        if ($note !== null) {
+            $reason = trim($reason.' '.$note);
+        }
         DB::table('hr_leave_audits')->insert([
             'record_id' => $item->id, 'actor_id' => $actor?->id, 'action' => $action,
             'before_status' => $before, 'after_status' => $item->status->value,
             'request_id' => $data['key'] ?? null, 'request_hash' => $data['hash'] ?? null,
-            'reason' => $data['reason'] ?? null, 'version' => $item->version, 'created_at' => now(),
-            'notify_user_id' => in_array($action, ['submit','cancel'], true) ? $item->approver_id : $item->employee->user_id,
+            'reason' => $reason !== '' ? $reason : null, 'version' => $item->version, 'created_at' => now(),
+            'notify_user_id' => in_array($action, ['submit','cancel','reassign'], true) ? $item->approver_id : $item->employee->user_id,
         ]);
+    }
+
+    /**
+     * Current manager that is allowed to approve this request, if any.
+     */
+    private function managerApprover(LeaveRequest $item): ?User
+    {
+        $manager = Employee::whereKey($item->employee->manager_id)->where('status', 'active')
+            ->where('company_id', $item->employee->company_id)->first()?->user;
+
+        return $this->eligibleApprover($item, $manager);
+    }
+
+    private function eligibleApprover(LeaveRequest $item, ?User $user): ?User
+    {
+        if ($user === null || (int) $user->id === (int) $item->employee->user_id) {
+            return null;
+        }
+
+        return $user->can('access Employees') && $user->can('employees.leave.approve') ? $user : null;
+    }
+
+    /**
+     * HR-FR-04: the retained approver must still be active in the same company and hold the approval permission.
+     * Reads the source rows directly so partial eager-loads (list endpoints) cannot change the answer.
+     */
+    private function approverStillEligible(LeaveRequest $item, int $userId): bool
+    {
+        $employee = Employee::query()->whereKey($item->employee_id)->first();
+        if ($employee === null || (int) $employee->user_id === $userId) {
+            return false;
+        }
+
+        $profile = Employee::query()->where('user_id', $userId)->where('status', 'active')
+            ->where('company_id', $employee->company_id)->first();
+        if ($profile === null || $profile->user === null) {
+            return false;
+        }
+
+        return $profile->user->can('access Employees') && $profile->user->can('employees.leave.approve');
+    }
+
+    private function approverUnavailable(LeaveRequest $item): bool
+    {
+        return $item->approver_id !== null && ! $this->approverStillEligible($item, (int) $item->approver_id);
+    }
+
+    /**
+     * Exposed for API/UI: non-null while a pending/cancellation request waits for HR reconciliation.
+     */
+    public function approverReconciliationNote(LeaveRequest $item): ?string
+    {
+        if (! in_array($item->status->value, ['pending_approval', 'cancellation_requested'], true)) {
+            return null;
+        }
+
+        return $this->approverUnavailable($item) ? self::RECONCILIATION_NOTE : null;
     }
 
     private function handoff(LeaveRequest $item, User $actor, string $action): void
     {
-        $item->planning_event_id = EmployeeHandoff::queue($item, $actor, 'Planning', 'employee.availability.changed', [
-            'effective_from' => str_replace(' ', 'T', $item->starts_at).'Z',
-            'effective_to' => str_replace(' ', 'T', $item->ends_at).'Z',
+        $startsAt = CarbonImmutable::parse($item->starts_at, 'UTC');
+        $endsAt = CarbonImmutable::parse($item->ends_at, 'UTC');
+        $zone = $item->timezone !== '' ? $item->timezone : (string) config('app.timezone');
+        $item->planning_event_id = EmployeeHandoff::queue($item, $actor, 'HR-MF-04', 'Planning', 'employee.availability.changed', [
+            // HR-MF-04: effective dates as YYYY-MM-DD (inclusive, employee timezone) plus ISO-8601 UTC instants.
+            'effective_from' => $startsAt->setTimezone($zone)->toDateString(),
+            'effective_to' => $endsAt->subSecond()->setTimezone($zone)->toDateString(),
+            'starts_at' => $startsAt->format('Y-m-d\TH:i:s\Z'),
+            'ends_at' => $endsAt->format('Y-m-d\TH:i:s\Z'),
             'availability' => $action === 'approve' ? 'leave_approved' : 'leave_cancelled',
             'published_shift_conflict' => (bool) $item->shift_conflict,
         ]);

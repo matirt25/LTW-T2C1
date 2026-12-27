@@ -7,7 +7,6 @@ namespace Modules\Employees\App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Employees\App\DTOs\CreateOnboardingData;
 use Modules\Employees\App\DTOs\UpdateOnboardingData;
 use Modules\Employees\App\Enums\DocumentType;
@@ -18,6 +17,7 @@ use Modules\Employees\App\Http\Requests\SubmitOnboardingRequest;
 use Modules\Employees\App\Http\Requests\UpdateDocumentConsentRequest;
 use Modules\Employees\App\Http\Requests\UpdateOnboardingRequest;
 use Modules\Employees\App\Http\Requests\UploadEmployeeDocumentRequest;
+use Modules\Employees\App\Http\OnboardingResponses;
 use Modules\Employees\App\Http\Resources\EmployeeDocumentResource;
 use Modules\Employees\App\Http\Resources\EmployeeResource;
 use Modules\Employees\App\Services\Onboarding\EmployeeDocumentService;
@@ -33,36 +33,38 @@ final class OnboardingApiController extends Controller
         private readonly EmployeeDocumentService $documents,
     ) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
-        return EmployeeResource::collection(
-            $this->queries->paginateVisible(
-                user: $request->user(),
-                search: trim((string) $request->query('q', '')),
-                status: trim((string) $request->query('status', '')),
-                stage: trim((string) $request->query('stage', '')),
+        return OnboardingResponses::collection(
+            EmployeeResource::collection(
+                $this->queries->paginateVisible(
+                    user: $request->user(),
+                    search: trim((string) $request->query('q', '')),
+                    status: trim((string) $request->query('status', '')),
+                    stage: trim((string) $request->query('stage', '')),
+                )
             )
         );
     }
 
     public function store(StoreOnboardingRequest $request): JsonResponse
     {
-        $employee = $this->service->create($request->user(), CreateOnboardingData::fromArray($request->validated()));
+        $employee = $this->service->create($request->user(), CreateOnboardingData::fromArray($request->payload()));
 
-        return (new EmployeeResource($employee))->response()->setStatusCode(201);
+        return OnboardingResponses::resource(new EmployeeResource($employee), 201);
     }
 
-    public function show(Request $request, string $employeeId): EmployeeResource
+    public function show(Request $request, string $employeeId): JsonResponse
     {
         $employee = $this->queries->loadDetailForUser(
             $request->user(),
             $this->queries->findEmployeeOrFail($employeeId)
         );
 
-        return new EmployeeResource($employee);
+        return OnboardingResponses::resource(new EmployeeResource($employee));
     }
 
-    public function update(UpdateOnboardingRequest $request, string $employeeId): EmployeeResource
+    public function update(UpdateOnboardingRequest $request, string $employeeId): JsonResponse
     {
         $updated = $this->service->update(
             $request->user(),
@@ -70,10 +72,10 @@ final class OnboardingApiController extends Controller
             UpdateOnboardingData::fromArray($request->validated()),
         );
 
-        return new EmployeeResource($updated);
+        return OnboardingResponses::resource(new EmployeeResource($updated));
     }
 
-    public function submit(SubmitOnboardingRequest $request, string $employeeId): EmployeeResource
+    public function submit(SubmitOnboardingRequest $request, string $employeeId): JsonResponse
     {
         $validated = $request->validated();
         $updated = $this->service->submitForApproval(
@@ -83,23 +85,23 @@ final class OnboardingApiController extends Controller
             $validated['note'] ?? null,
         );
 
-        return new EmployeeResource($updated);
+        return OnboardingResponses::resource(new EmployeeResource($updated));
     }
 
-    public function approve(ApproveOnboardingRequest $request, string $employeeId): EmployeeResource
+    public function approve(ApproveOnboardingRequest $request, string $employeeId): JsonResponse
     {
         $validated = $request->validated();
-        $updated = $this->service->approveAndActivate(
+        $updated = $this->service->approve(
             $request->user(),
             $this->queries->findEmployeeOrFail($employeeId),
             (int) $validated['version'],
             $validated['reason'] ?? null,
         );
 
-        return new EmployeeResource($updated);
+        return OnboardingResponses::resource(new EmployeeResource($updated));
     }
 
-    public function reject(RejectOnboardingRequest $request, string $employeeId): EmployeeResource
+    public function reject(RejectOnboardingRequest $request, string $employeeId): JsonResponse
     {
         $validated = $request->validated();
         $updated = $this->service->reject(
@@ -109,7 +111,7 @@ final class OnboardingApiController extends Controller
             (string) $validated['reason'],
         );
 
-        return new EmployeeResource($updated);
+        return OnboardingResponses::resource(new EmployeeResource($updated));
     }
 
     public function uploadDocument(UploadEmployeeDocumentRequest $request, string $employeeId): JsonResponse
@@ -125,10 +127,10 @@ final class OnboardingApiController extends Controller
             isSensitivePii: (bool) ($validated['is_sensitive_pii'] ?? true),
         );
 
-        return (new EmployeeDocumentResource($document))->response()->setStatusCode(201);
+        return OnboardingResponses::resource(new EmployeeDocumentResource($document), 201);
     }
 
-    public function updateDocumentConsent(UpdateDocumentConsentRequest $request, string $employeeId, string $documentId): EmployeeDocumentResource
+    public function updateDocumentConsent(UpdateDocumentConsentRequest $request, string $employeeId, string $documentId): JsonResponse
     {
         $employee = $this->queries->findEmployeeOrFail($employeeId);
         $document = $this->queries->findDocumentOrFail($employee, $documentId);
@@ -142,7 +144,7 @@ final class OnboardingApiController extends Controller
             consentNote: $validated['consent_note'] ?? null,
         );
 
-        return new EmployeeDocumentResource($updated);
+        return OnboardingResponses::resource(new EmployeeDocumentResource($updated));
     }
 
     public function downloadDocument(Request $request, string $employeeId, string $documentId): StreamedResponse

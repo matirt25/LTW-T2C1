@@ -12,7 +12,7 @@ final class LeavePermissionsSeeder extends Seeder
     public function run(): void
     {
         // Assignment to real staff requires an approved role matrix.
-        foreach (['approve'] as $action) {
+        foreach (['approve', 'reassign'] as $action) {
             Permission::findOrCreate('employees.leave.'.$action, 'web');
         }
     }

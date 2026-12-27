@@ -12,5 +12,5 @@ Route::prefix('leave-requests')->name('leaves.')->controller(LeaveController::cl
      Route::get('/{record}', 'show')->whereUuid('record')->name('show');
 
     Route::post('/{record}/{action}', 'decide')->whereUuid('record')
-        ->whereIn('action', ['submit','approve','reject','cancel','withdraw','refund','retain'])->name('decide');
+        ->whereIn('action', ['submit','approve','reject','cancel','withdraw','refund','retain','reassign'])->name('decide');
 });
