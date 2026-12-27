@@ -89,6 +89,12 @@ try {
     verify(substr_count($form, 'placeholder="dd/mm/yyyy"') === 2 && str_contains($form, 'name="valid_from"')
         && str_contains($form, 'name="valid_to"'), 'day-first contract form');
     callHr($owner,'');
+    $page = callHr($owner, '?per_page=1');
+    verify($page['meta']['per_page'] === 1 && Str::isUuid($page['meta']['request_id'])
+        && $page['meta']['version'] === '1.0.0', 'response metadata and page size');
+    $limit = callHr($owner, '?per_page=101', null, 422);
+    verify(isset($limit['error']['fields']['per_page']) && !$limit['error']['retryable']
+        && Str::isUuid($limit['error']['trace_id']), 'invalid page size and error contract');
     $invalid = callHr($owner,'',[],422);
     verify(isset($invalid['error']['trace_id'], $invalid['error']['fields']['employee_id']), 'validation envelope');
     callHr($other,'',$payload,403);
@@ -110,6 +116,26 @@ try {
     callHr($boss,"/$id/sign",$decision(3)+['verified'=>1,'signatures'=>'A'],422,$files);
     callHr($boss,"/$id/sign",$decision(3)+['verified'=>1,'signatures'=>'A,B'],200,$files);
     callHr($other,"/$id/download",null,403);
+    $events = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', "contract:$id:%")
+        ->orderBy('source_version')->get();
+    verify($events->count() === 2, 'one Sign and one Documents event despite retries');
+    foreach ($events as $n => $event) {
+        $body = json_decode($event->payload, true, 512, JSON_THROW_ON_ERROR);
+        $payloadData = $body['payload'];
+        verify($body['contract_version'] === '1.0.0' && $body['source'] === 'employees'
+            && $body['target'] === ['sign','documents'][$n] && $body['event_id'] === $event->event_id
+            && $body['event_type'] === ['employee.contract.approve','employee.contract.sign'][$n]
+            && $event->status === 'pending' && $body['source_id'] === $id && !empty($body['occurred_at']),
+            'pending document handoff matches event envelope');
+        verify($payloadData['employee_id'] === $employee && $payloadData['source_version'] === $event->source_version
+            && $payloadData['document_version'] === 1 && $payloadData['document_ref'] === $id
+            && $payloadData['signature_status'] === ['pending_signature','active'][$n]
+            && $payloadData['document_type'] === 'employment_contract'
+            && $payloadData['required_permission'] === ['employees.contract.sign','employees.contract.download'][$n]
+            && $payloadData['storage_ref'] === ['emp_contract_versions:', 'hr_contract_files:'][$n].$id
+            && !array_intersect(['terms','document','signature_ref','signed_document_ref','signatures'], array_keys($payloadData)),
+            'scoped document reference without file, terms or signature codes');
+    }
     $next = ['key'=>$key(),'previous_version_id'=>$id,'valid_from'=>today()->addDays(3)->toDateString(),
         'valid_to'=>null]+$payload;
     $renew = callHr($owner,'',$next)['data']['id'];
@@ -123,7 +149,9 @@ try {
     callHr($owner,"/$renew",null,200,[],true);
     $collision = callHr($owner,'',['key'=>$key()]+$payload)['data']['id'];
     callHr($owner,"/$collision/submit",$decision(1),409);
-    verify(callHr($owner,"/$id/download",null,200,[],true)===$pdf,'original file unchanged');
+    callHr($owner,"/$collision/submit",$decision(1),302,[],true);
+    verify(ContractVersion::find($collision)->version === 1, 'web overlap returns to draft without change');
+    verify(callHr($owner,"/$id/download" ,null,200,[],true)===$pdf,'original file unchanged');
     verify(ContractVersion::find($renew)->version_no === 2,'second version');
     app(\Modules\Employees\App\Services\Contract\ContractWorkflow::class)->refreshDates();
     verify(ContractVersion::find($id)->reminded_at !== null,'expiry reminder');

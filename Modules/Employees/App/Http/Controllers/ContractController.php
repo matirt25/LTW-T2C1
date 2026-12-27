@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Employees\App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Modules\Employees\App\Http\WorkflowResponses;
 use Illuminate\Support\Facades\DB;
 use Modules\Employees\App\Http\Requests\ContractWorkflowRequest;
 use Modules\Employees\App\Models\ContractVersion;
@@ -20,7 +21,8 @@ final class ContractController
         $user = $request->user();
         $visible = $this->policy->visibleContracts($user);
         $query = (clone $visible)->with('employee:id,full_name,employee_code');
-        $filter = $request->validate(['q' => 'nullable|string|max:100', 'status' => 'nullable|string|max:40']);
+        $filter = $request->validate(['q' => 'nullable|string|max:100', 'status' => 'nullable|string|max:40',
+            'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
         if (!empty($filter['q'])) {
             $query->whereHas('employee', fn ($q) => $q->where(fn ($q) => $q
                 ->where('full_name','like','%'.$filter['q'].'%')->orWhere('employee_code', $filter['q'])));
@@ -28,10 +30,10 @@ final class ContractController
         if (!empty($filter['status'])) {
             $query->where('status', $filter['status']);
         }
-        $records = $query->latest('updated_at')->orderBy('id')->paginate(15)->withQueryString();
+        $records = $query->latest('updated_at')->orderBy('id')->paginate((int) ($filter['per_page'] ?? 15))->withQueryString();
         if ($request->expectsJson()) {
-            return $this->json($records->getCollection()->map(fn ($item) => $this->summary($item)),
-                ['page' => $records->currentPage(), 'total' => $records->total()]);
+            return WorkflowResponses::success($records->getCollection()->map(fn ($item) => $this->summary($item)),
+                ['page' => $records->currentPage(), 'per_page' => $records->perPage(), 'total' => $records->total()]);
         }
         $employees = $this->policy->visible($user, true)->where('status', 'active')
             ->orderBy('full_name')->get(['id','employee_code','full_name']);
@@ -60,7 +62,7 @@ final class ContractController
         $sync = DB::table('emp_integration_handoffs')->where('idempotency_key', 'like', 'contract:'.$record.':%')
             ->orderByDesc('source_version')->get(['target_module','status','status_reason','source_version']);
         if ($request->expectsJson()) {
-            return $this->json($this->summary($item) + ['actions' => $actions, 'sync' => $sync]);
+            return WorkflowResponses::success($this->summary($item) + ['actions' => $actions, 'sync' => $sync]);
         }
         $history = DB::table('hr_contract_audits')->where('record_id', $record)
             ->whereIn('after_status', $this->policy->visibleStatuses($request->user()))
@@ -99,7 +101,7 @@ final class ContractController
 
     private function result(Request $request, ContractVersion $item)
     {
-        return $request->expectsJson() ? $this->json($this->summary($item))
+        return $request->expectsJson() ? WorkflowResponses::success($this->summary($item))
             : redirect()->route('modules.employees.contracts.show', $item->id)->with('success', 'Đã lưu hồ sơ.');
     }
 
@@ -107,12 +109,5 @@ final class ContractController
     {
         return $item->only(['id','employee_id','type_code','version','status',
             'valid_from','valid_to','previous_version_id','version_no','reminded_at']);
-    }
-
-    private function json(mixed $data, array $meta = [])
-    {
-        return response()->json(['data' => $data, 'meta' => $meta + [
-            'request_id' => (string) \Illuminate\Support\Str::uuid(), 'version' => '1.0.0',
-        ]]);
     }
 }

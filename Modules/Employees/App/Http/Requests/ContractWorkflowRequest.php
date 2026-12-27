@@ -26,7 +26,7 @@ final class ContractWorkflowRequest extends FormRequest
             return [
                 'key' => ['required', 'uuid'],
                 'version' => ['required', 'integer', 'min:1'],
-                'reason' => [in_array($action, ['approve','reject','cancel','refund','retain','withdraw'], true)
+                'reason' => [in_array($action, ['approve','reject','withdraw'], true)
                     ? 'required' : 'nullable', 'string', 'max:500'],
                 'document' => [$action === 'sign' ? 'required' : 'prohibited', 'file', 'mimes:pdf', 'max:4096'],
                 'verified' => [$action === 'sign' ? 'accepted' : 'nullable'],

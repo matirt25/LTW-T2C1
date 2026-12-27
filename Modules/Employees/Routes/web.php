@@ -47,6 +47,6 @@ Route::prefix('modules/employees')
 ExampleRoutes::register('Employees', 'employees');
 
 Route::name('modules.employees.')
-    ->middleware(\Modules\Employees\App\Http\ContractResponses::class)
-    ->prefix('modules/employees')->middleware(['auth','can:access Employees'])
+    ->prefix('modules/employees')
+    ->middleware(['auth', 'can:access Employees', \Modules\Employees\App\Http\ContractResponses::class])
     ->group(__DIR__.'/contracts.php');

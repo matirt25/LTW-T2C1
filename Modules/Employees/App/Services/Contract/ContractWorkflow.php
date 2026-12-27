@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Employees\App\Services\Contract;
 
 use App\Models\User;
+use Modules\Employees\App\Services\EmployeeHandoff;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Employees\App\Enums\ContractStatus;
@@ -213,28 +214,18 @@ final class ContractWorkflow
         ]);
     }
 
-    // Transactional outbox. Consumers only see committed records and must acknowledge separately.
     private function handoff(ContractVersion $item, User $actor, string $action): void
     {
-        $event = (string) Str::uuid();
-        $target = $action === 'approve' ? 'Sign' : 'Documents';
-        $type = 'employee.contract.'.$action;
-        $payload = [
-            'document_ref' => $item->id, 'document_version' => $item->version_no,
-            'signature_status' => $item->status->value, 'type_code' => $item->type_code,
-        ];
-        DB::table('emp_integration_handoffs')->insert([
-            'id' => Str::uuid(), 'event_id' => $event, 'source_employee_id' => $item->employee_id,
-            'source_version' => $item->version, 'requested_by' => $actor->id, 'target_module' => $target,
-            'handoff_type' => $type, 'status' => 'pending', 'status_reason' => 'Chờ đối soát với '.$target,
-            'idempotency_key' => 'contract:'.$item->id.':'.$item->version,
-            'payload' => json_encode([
-                'contract_version' => '1.0.0', 'event_id' => $event, 'source' => 'employees',
-                'target' => strtolower($target), 'event_type' => $type, 'occurred_at' => now()->toAtomString(),
-                'requirement' => 'HR-MF-03', 'source_id' => $item->id,
-                'payload' => $payload + ['employee_id' => $item->employee_id, 'source_version' => $item->version],
-            ], JSON_THROW_ON_ERROR),
-            'created_at' => now(), 'updated_at' => now(),
+        $signed = $action === 'sign';
+        EmployeeHandoff::queue($item, $actor, $signed ? 'Documents' : 'Sign', 'employee.contract.'.$action, [
+            'document_ref' => $item->id,
+            'document_type' => 'employment_contract',
+            'document_version' => (int) $item->version_no,
+            'signature_status' => $item->status->value,
+            'type_code' => $item->type_code,
+            // Logical references only. Never publish a private path or bearer URL.
+            'storage_ref' => ($signed ? 'hr_contract_files:' : 'emp_contract_versions:').$item->id,
+            'required_permission' => $signed ? 'employees.contract.download' : 'employees.contract.sign',
         ]);
     }
 }

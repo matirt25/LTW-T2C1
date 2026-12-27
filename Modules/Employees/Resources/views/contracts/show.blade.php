@@ -5,8 +5,8 @@
 @php
     $labels = ['draft' => 'Bản nháp', 'pending_approval' => 'Chờ duyệt', 'pending_signature' => 'Chờ ký', 'signed' => 'Đã ký • Chờ hiệu lực', 'active' => 'Có hiệu lực', 'expired' => 'Hết hạn', 'rejected' => 'Từ chối', 'terminated' => 'Đã chấm dứt'];
     $verbs = ['create'=>'Tạo bản nháp','submit'=>'Trình duyệt','approve'=>'Phê duyệt','reject'=>'Từ chối',
-        'sign'=>'Ghi nhận bản ký','renew'=>'Gia hạn','withdraw'=>'Rút đơn','cancel'=>'Đề nghị hủy',
-        'refund'=>'Duyệt hủy và hoàn phép','retain'=>'Giữ đơn đã duyệt','reminder'=>'Sắp hết hạn','effective_date'=>'Cập nhật hiệu lực'];
+        'sign'=>'Ghi nhận bản ký','renew'=>'Gia hạn','withdraw'=>'Rút hợp đồng',
+        'reminder'=>'Sắp hết hạn','effective_date'=>'Cập nhật hiệu lực'];
     $period = fn ($row) => $row->valid_from->format('d/m/Y').' – '.($row->valid_to?->format('d/m/Y') ?? 'Không thời hạn');
 @endphp
 @include('employees::layouts.contract-flow')
@@ -51,7 +51,7 @@
 <label>Lý do · {{ $verbs[$action] }}<input name="reason" required maxlength="500"></label>
 @endif
 @if($action !== 'submit')<label><input type="checkbox" required> Xác nhận {{ $verbs[$action] }}</label>@endif
-<button @class(['danger'=>in_array($action,['cancel','reject','withdraw'])])>{{ $verbs[$action] }}</button>
+<button @class(['danger'=>in_array($action,['reject','withdraw'])])>{{ $verbs[$action] }}</button>
 </form>
 @endif
 @empty <small>Không có thao tác khả dụng.</small> @endforelse</div>
