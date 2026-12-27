@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\Route;
 use Modules\Employees\App\Http\Controllers\Api\MovementApiController;
 use Modules\Employees\App\Http\Controllers\Api\OnboardingApiController;
 
+Route::name('api.modules.employees.')
+    ->middleware(\Modules\Employees\App\Http\LeaveResponses::class)
+    ->group(__DIR__.'/leaves.php');
+
 Route::prefix('onboarding')
     ->name('api.modules.employees.onboarding.')
     ->group(function (): void {

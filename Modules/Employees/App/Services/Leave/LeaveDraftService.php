@@ -15,9 +15,9 @@ use DateTimeZone;
 final class LeaveDraftService
 {
     /**
-     * Internal only. Caller authorizes the employee and resolves actor from session.
-     * @param array<string, mixed> $input
-     */
+    * Internal only. Caller authorizes the employee and resolves actor from session.
+    * @param array<string, mixed> $input
+    */
     public function create(int $actor, string $employee, string $key, array $input): LeaveRequest
     {
         $data = Validator::make($input, [
@@ -38,8 +38,15 @@ final class LeaveDraftService
             }
             $data[$field] = $instant->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
         }
-        ksort($data);
-        $hash = hash('sha256', json_encode([$employee, $data], JSON_THROW_ON_ERROR));
+        $fingerprint = $data;
+        if (($input['intent'] ?? null) === 'submit') {
+            $fingerprint['intent'] = 'submit';
+        }
+        if (isset($input['terms']) || isset($input['request_reason'])) {
+            $fingerprint['details'] = $input['terms'] ?? $input['request_reason'];
+        }
+        ksort($fingerprint);
+        $hash = hash('sha256', json_encode([$employee, $fingerprint], JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($actor, $employee, $key, $data, $hash): LeaveRequest {
             $row = DB::table('emp_employees')->where('id', $employee)->lockForUpdate()->first();

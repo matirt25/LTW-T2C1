@@ -15,4 +15,5 @@
     <a href="{{ route('modules.employees.reports.history') }}" @if ($isHistory) aria-current="page" @endif class="inline-flex min-h-[40px] cursor-pointer items-center rounded-lg px-3.5 py-2 text-sm font-semibold motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 {{ $isHistory ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-100' }}">
         Lịch sử cơ cấu theo ngày
     </a>
+    <a href="{{ route('modules.employees.leaves.index') }}" class="rounded-lg px-4 py-2 text-sm font-semibold {{ request()->routeIs('modules.employees.leaves.*') ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-100' }}">Nghỉ phép</a>
 </nav>

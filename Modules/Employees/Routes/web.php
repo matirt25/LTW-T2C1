@@ -8,6 +8,11 @@ use Modules\Employees\App\Http\Controllers\MovementController;
 use Modules\Employees\App\Http\Controllers\OnboardingController;
 
 // Scanner lõi đã bọc web + module.active:Employees; vẫn bắt buộc auth + can:access Employees.
+Route::name('modules.employees.')
+    ->prefix('modules/employees')
+    ->middleware(['auth', 'can:access Employees', \Modules\Employees\App\Http\LeaveResponses::class])
+    ->group(__DIR__.'/leaves.php');
+
 Route::prefix('modules/employees')
     ->name('modules.employees.')
     ->middleware(['auth', 'can:access Employees'])
