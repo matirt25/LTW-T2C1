@@ -57,8 +57,8 @@ final class LeaveWorkflow
             // Serialize request keys across different records for the same actor.
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $employeeId = LeaveRequest::findOrFail($id)->employee_id;
-            $employee = $this->policy->visible($actor)->whereKey($employeeId)->lockForUpdate()->first() ?? abort(403);
-            $item = LeaveRequest::lockForUpdate()->findOrFail($id);
+            $employee = Employee::whereKey($employeeId)->lockForUpdate()->firstOrFail();
+            $item = $this->policy->visibleRequests($actor)->whereKey($id)->lockForUpdate()->first() ?? abort(403);
             $item->setRelation('employee', $employee);
             $fingerprint = $data;
             $fingerprint['version'] = (int) $data['version'];

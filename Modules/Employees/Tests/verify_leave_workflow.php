@@ -272,6 +272,13 @@ try {
         'direct submit and retry create one pending request with two history entries');
     $inbox = callHr($boss, '?status=pending_approval', null, 200, [], true);
     verify(str_contains($inbox, 'Gửi duyệt · Chờ duyệt') && str_contains($inbox, $sent->id), 'current pending alert');
+    // A transfer changes the manager, not the user ID recorded at submission.
+    $other->givePermissionTo('employees.leave.approve');
+    Employee::whereKey($employee)->update(['manager_id' => $staff['other']->id]);
+    verify(in_array('approve', callHr($boss, "/$sent->id")['data']['actions'], true), 'retained approver has the assigned request');
+    callHr($boss, "/$dup", null, 403);
+    callHr($boss, $range, null, 403);
+    callHr($other, "/$sent->id/approve", $decision(2), 403);
     callHr($boss, "/$sent->id/approve", $decision(2), 302, [], true);
     verify($sent->fresh()->status->value === 'approved' && $remaining() === 1, 'direct web send can be approved');
     verify(!str_contains(callHr($boss, '?status=pending_approval', null, 200, [], true), 'Gửi duyệt · Chờ duyệt'),
@@ -279,6 +286,8 @@ try {
 
     // HR-FR-04: retained approver loses permission -> no new manager decision; HR reconciliation can reassign.
     callHr($owner, "/$sent->id/cancel", $decision(3));
+    verify(in_array('refund', callHr($boss, "/$sent->id")['data']['actions'], true), 'retained approver handles cancellation');
+    callHr($other, "/$sent->id/retain", $decision(4), 403);
     $boss->revokePermissionTo('employees.leave.approve');
     $other->givePermissionTo(['employees.leave.approve', 'employees.leave.reassign']);
     $reconcilePage = callHr($owner, "/$sent->id", null, 200, [], true);

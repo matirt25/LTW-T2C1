@@ -21,7 +21,10 @@ config(['cache.default' => 'array', 'permission.cache.store' => 'array', 'sessio
 
 use App\Models\SystemModule;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -115,6 +118,8 @@ Storage::fake((string) config('employees_options.document_disk', 'local'));
 DB::beginTransaction();
 
 try {
+    $startDate = CarbonImmutable::parse('2027-01-05', config('app.timezone'));
+    Carbon::setTestNow($startDate->subDay());
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     (new EmployeesOnboardingSeeder)->run();
     SystemModule::updateOrCreate(['code' => 'Employees'], ['label' => 'Nhân sự', 'enabled' => true]);
@@ -314,6 +319,10 @@ try {
 
     // Concurrent approval check: Person A approves v5 -> succeeds (v6); Person B approving stale v5 -> 409!
     // HR-FR-01 (contract 2.0.0): approving before start_date records the decision only.
+    hrExpectValidation(
+        fn () => $service->approve($approverUser, $resubmitted, 5, today: $startDate),
+        '3.5b Approval cannot advance today to start_date'
+    );
     $approvedEarly = $service->approve($approverUser, $resubmitted, 5, 'Phe duyet tiep nhan chinh thuc');
     hrCheck($approvedEarly->status === EmployeeStatus::PendingOnboarding
         && $approvedEarly->onboarding_stage === OnboardingStage::Approved
@@ -333,16 +342,26 @@ try {
     });
 
     // start_date (2027-01-05) drives activation — never earlier.
-    $service->activateDueOnboardings(\Carbon\CarbonImmutable::parse('2027-01-04'));
+    hrExpectValidation(fn () => $service->activateDueOnboardings($startDate), '3.7a Batch rejects future cutoff');
+    $command = 'employees:activate-due-onboardings';
+    foreach (['', 'yesterday', '2026-02-30', '2027-1-04', '2027-01-05'] as $invalidDate) {
+        hrCheck(Artisan::call($command, ['--date' => $invalidDate]) !== 0, '3.7b CLI rejects --date='.$invalidDate);
+    }
+    hrCheck(Artisan::call($command) === 0, '3.7c CLI defaults to today');
     $approvedEarly->refresh();
-    hrCheck($approvedEarly->status === EmployeeStatus::PendingOnboarding && $approvedEarly->activated_at === null,
-        '3.7b Not activated before start_date');
+    hrCheck($approvedEarly->status === EmployeeStatus::PendingOnboarding && $approvedEarly->activated_at === null
+        && $approvedEarly->version === 6
+        && IntegrationHandoff::query()->where('source_employee_id', $approvedEarly->id)->doesntExist(),
+        '3.7d No activation or handoff before start_date');
 
-    $service->activateDueOnboardings(\Carbon\CarbonImmutable::parse('2027-01-05'));
+    Carbon::setTestNow($startDate);
+    hrCheck(Artisan::call($command, ['--date' => '2027-01-04']) === 0
+        && $approvedEarly->fresh()->activated_at === null, '3.7e Past cutoff excludes a profile due today');
+    hrCheck(Artisan::call($command, ['--date' => '2027-01-05']) === 0, '3.7f CLI accepts start_date when due');
     $activated = $approvedEarly->fresh();
     hrCheck($activated->status === EmployeeStatus::Active && $activated->onboarding_stage === OnboardingStage::Approved
         && $activated->activated_at !== null && $activated->version === 7,
-        '3.7c Activated on start_date with activated_at recorded at v7');
+        '3.7g Activated on start_date with activated_at recorded at v7');
 
     // Verify pending integration handoffs (NOT mocked as confirmed)
     $handoffs = IntegrationHandoff::query()->where('source_employee_id', $activated->id)->get();
@@ -538,6 +557,7 @@ try {
 
     echo "PASS: HR-FR-01 / HR-AC-01 verified ({$assertions} assertions passed; test data rolled back).".PHP_EOL;
 } finally {
+    Carbon::setTestNow();
     DB::rollBack();
     Auth::forgetGuards();
     app(PermissionRegistrar::class)->forgetCachedPermissions();

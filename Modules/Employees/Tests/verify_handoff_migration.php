@@ -70,26 +70,26 @@ try {
             'payload' => json_encode(['legacy' => true], JSON_THROW_ON_ERROR),
         ]),
     ]);
+    $currentSourceId = (string) Str::uuid();
     $currentEnvelope = EmployeeHandoff::envelope(
         eventId: $currentEvent, target: 'Planning', eventType: 'employee.availability.changed',
-        occurredAt: '2026-12-25T03:20:00Z', requirement: 'HR-MF-04', sourceId: $sourceId,
+        occurredAt: '2026-12-25T03:20:00Z', requirement: 'HR-MF-04', sourceId: $currentSourceId,
         payload: ['employee_id' => $employee->id, 'source_version' => 2, 'availability' => 'leave_approved'],
     );
     DB::table('emp_integration_handoffs')->insert($base + [
         'id' => (string) Str::uuid(), 'event_id' => $currentEvent, 'target_module' => 'planning',
         'handoff_type' => 'employee.availability.changed',
-        'idempotency_key' => EmployeeHandoff::idempotencyKey($sourceId, 2, 'planning', 'employee.availability.changed'),
+        'idempotency_key' => EmployeeHandoff::idempotencyKey($currentSourceId, 2, 'planning', 'employee.availability.changed'),
         'payload' => json_encode($currentEnvelope, JSON_THROW_ON_ERROR),
     ]);
 
-    Artisan::call('employees:migrate-handoffs');
+    verifyMigration(Artisan::call('employees:migrate-handoffs') === 0, 'dry-run succeeds');
     verifyMigration(str_contains(Artisan::output(), 'Dry run'), 'default is dry-run');
     $before = DB::table('emp_integration_handoffs')->where('event_id', $legacyEvent)->first();
     verifyMigration(json_decode($before->payload, true)['source_employee_id'] === $employee->id,
         'dry-run does not modify the legacy payload');
 
-    Artisan::call('employees:migrate-handoffs', ['--apply' => true]);
-    verifyMigration(Artisan::output() !== '', 'apply reports changes');
+    verifyMigration(Artisan::call('employees:migrate-handoffs', ['--apply' => true]) === 0, 'apply succeeds');
     $legacy = DB::table('emp_integration_handoffs')->where('event_id', $legacyEvent)->first();
     $payload = json_decode($legacy->payload, true, 512, JSON_THROW_ON_ERROR);
     verifyMigration($legacy->event_id === $legacyEvent && $payload['contract_version'] === '2.0.0'
@@ -109,12 +109,32 @@ try {
         'confirmed history is never modified');
 
     $current = DB::table('emp_integration_handoffs')->where('event_id', $currentEvent)->first();
-    verifyMigration(json_decode($current->payload, true) === $currentEnvelope,
+    // MySQL JSON columns can reorder object keys.
+    verifyMigration(json_decode($current->payload, true) == $currentEnvelope,
         'already-current row is skipped idempotently');
 
-    Artisan::call('employees:migrate-handoffs', ['--apply' => true]);
+    verifyMigration(Artisan::call('employees:migrate-handoffs', ['--apply' => true]) === 0, 'second apply succeeds');
     $again = DB::table('emp_integration_handoffs')->where('event_id', $legacyEvent)->value('payload');
     verifyMigration(json_decode($again, true) === $payload, 'second apply is a no-op');
+    // One convertible row and one collision with the already-current envelope.
+    foreach ([(string) Str::uuid(), $currentSourceId] as $candidate) {
+        $copy = (array) $before;
+        $copy['id'] = (string) Str::uuid();
+        $copy['event_id'] = (string) Str::uuid();
+        $copy['idempotency_key'] = 'legacy:'.$candidate;
+        $inner = json_decode($before->payload, true, 512, JSON_THROW_ON_ERROR);
+        $inner['source_id'] = $candidate;
+        $copy['payload'] = json_encode($inner, JSON_THROW_ON_ERROR);
+        DB::table('emp_integration_handoffs')->insert($copy);
+    }
+    $snapshot = static fn () => DB::table('emp_integration_handoffs')
+        ->where('source_employee_id', $employee->id)->orderBy('id')->get()->toJson();
+    $original = $snapshot();
+    foreach ([[], ['--apply' => true, '--limit' => 1]] as $options) {
+        verifyMigration(Artisan::call('employees:migrate-handoffs', $options) === 1
+            && str_contains(Artisan::output(), 'Xung đột idempotency_key'), 'collision detected');
+        verifyMigration($snapshot() === $original, 'collision prevents all writes');
+    }
     echo 'OK HandoffMigration '.$count.PHP_EOL;
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage().' at '.$e->getLine().PHP_EOL);

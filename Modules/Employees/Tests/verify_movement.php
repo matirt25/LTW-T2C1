@@ -22,6 +22,7 @@ config(['cache.default' => 'array', 'permission.cache.store' => 'array', 'sessio
 use App\Models\SystemModule;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -115,13 +116,14 @@ Http::preventStrayRequests();
 DB::beginTransaction();
 
 try {
+    $today = CarbonImmutable::parse('2026-12-25', config('app.timezone'));
+    Carbon::setTestNow($today);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     (new EmployeesOnboardingSeeder)->run();
     (new EmployeesMovementSeeder)->run();
     SystemModule::updateOrCreate(['code' => 'Employees'], ['label' => 'Nhân sự', 'enabled' => true]);
 
     $tag = Str::lower(Str::random(8));
-    $today = CarbonImmutable::parse('2026-12-25');
 
     // Distinct non-super-admin actors
     $hrUser = User::create(['name' => 'HR Movement Creator', 'email' => "hr-mv-{$tag}@test.invalid", 'password' => Str::random(24)]);
@@ -318,6 +320,11 @@ try {
         'reason' => 'Bo nhiem truong nhom tu 01/02/2027',
     ]), $today);
 
+    $effectiveDate = CarbonImmutable::parse('2027-02-01', config('app.timezone'));
+    mvExpectValidation(
+        fn () => $service->approve($approverUser, $futureMov, 1, today: $effectiveDate),
+        '2.0 Approval cannot advance today to effective_date'
+    );
     $approvedFuture = $service->approve($approverUser, $futureMov, 1, 'Duyet bo nhiem tuong lai', null, $today);
     mvCheck($approvedFuture->status === MovementStatus::Approved, '2.1 Future movement stays approved (not applied early)');
     mvCheck($employee->fresh()->job_title === 'Product Manager', '2.2 Employee current job_title unchanged before future effective_date');
@@ -338,8 +345,27 @@ try {
         'reason' => 'Chong lan ngay hieu luc',
     ]), $today), '3.1 Overlapping effective_date rejected with 409');
 
+    mvExpectValidation(
+        fn () => $service->applyDueMovement($approverUser, $approvedFuture, 2, $effectiveDate),
+        '2.3a Single apply rejects future cutoff'
+    );
+    mvExpectValidation(fn () => $service->applyAllDueMovements($effectiveDate), '2.3b Batch rejects future cutoff');
+    $command = 'employees:apply-due-movements';
+    foreach (['', 'yesterday', '2026-02-30', '2026-1-04', '2027-02-01'] as $invalidDate) {
+        mvCheck(Artisan::call($command, ['--date' => $invalidDate]) !== 0, '2.3c CLI rejects --date='.$invalidDate);
+    }
+    mvCheck(Artisan::call($command) === 0, '2.3d CLI defaults to today');
+    mvCheck($approvedFuture->fresh()->status === MovementStatus::Approved
+        && $employee->fresh()->job_title === 'Product Manager'
+        && IntegrationHandoff::query()->where('source_employee_id', $employee->id)->where('target_module', 'planning')->count() === 1,
+        '2.3e No application, profile change or new Planning handoff before effective_date');
+
     // Scheduler/CLI command applies future movement once date reaches 2027-02-01
-    $exitCode = Artisan::call('employees:apply-due-movements', ['--date' => '2027-02-01']);
+    $today = $effectiveDate;
+    Carbon::setTestNow($today);
+    mvCheck(Artisan::call($command, ['--date' => '2027-01-31']) === 0
+        && $approvedFuture->fresh()->status === MovementStatus::Approved, '2.3f Past cutoff excludes a movement due today');
+    $exitCode = Artisan::call($command, ['--date' => '2027-02-01']);
     mvCheck($exitCode === 0, '2.4 CLI employees:apply-due-movements exits 0');
     mvCheck($approvedFuture->fresh()->status === MovementStatus::Applied, '2.5 Future movement transitions to applied on cutoff date');
     mvCheck($employee->fresh()->job_title === 'Head of Product', '2.6 Employee current job_title updated after cutoff date');
@@ -457,6 +483,7 @@ try {
 
     echo "PASS: HR-FR-02 / HR-AC-02 verified ({$assertions} assertions passed; test data rolled back).".PHP_EOL;
 } finally {
+    Carbon::setTestNow();
     DB::rollBack();
     Auth::forgetGuards();
     app(PermissionRegistrar::class)->forgetCachedPermissions();

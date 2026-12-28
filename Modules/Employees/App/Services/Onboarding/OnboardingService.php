@@ -22,6 +22,7 @@ use Modules\Employees\App\Exceptions\OnboardingConflictException;
 use Modules\Employees\App\Exceptions\OnboardingValidationException;
 use Modules\Employees\App\Models\Employee;
 use Modules\Employees\App\Models\EmployeeDocument;
+use Modules\Employees\App\Services\DueDateCutoff;
 
 final class OnboardingService
 {
@@ -300,7 +301,7 @@ final class OnboardingService
     {
         Gate::forUser($actor)->authorize('approve', $employee);
 
-        $todayDate = ($today ?? CarbonImmutable::today())->startOfDay();
+        $todayDate = DueDateCutoff::resolve($today);
 
         return DB::transaction(function () use ($actor, $employee, $expectedVersion, $reason, $todayDate): Employee {
             $locked = Employee::query()->whereKey($employee->id)->lockForUpdate()->firstOrFail();
@@ -352,7 +353,7 @@ final class OnboardingService
      */
     public function activateDueOnboardings(?CarbonImmutable $asOfDate = null): int
     {
-        $cutoff = ($asOfDate ?? CarbonImmutable::today())->startOfDay();
+        $cutoff = DueDateCutoff::resolve($asOfDate);
 
         $due = Employee::query()
             ->where('status', EmployeeStatus::PendingOnboarding->value)
@@ -460,7 +461,7 @@ final class OnboardingService
             return true;
         }
 
-        return ! $employee->start_date->copy()->startOfDay()->gt($today);
+        return $employee->start_date->toDateString() <= $today->toDateString();
     }
 
     public function uploadDocument(

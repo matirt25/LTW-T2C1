@@ -21,6 +21,7 @@ use Modules\Employees\App\Models\Department;
 use Modules\Employees\App\Models\Employee;
 use Modules\Employees\App\Models\EmployeeMovement;
 use Modules\Employees\App\Models\Position;
+use Modules\Employees\App\Services\DueDateCutoff;
 
 final class MovementService
 {
@@ -133,7 +134,7 @@ final class MovementService
             ]);
         }
 
-        $todayDate = ($today ?? CarbonImmutable::today())->startOfDay();
+        $todayDate = DueDateCutoff::resolve($today);
 
         return DB::transaction(function () use (
             $actor,
@@ -184,8 +185,7 @@ final class MovementService
             );
 
             // HR-RQ-CORE-02: Future-dated movement MUST NOT apply early before effective_date.
-            $effectiveDate = CarbonImmutable::parse($locked->effective_date->toDateString())->startOfDay();
-            if ($effectiveDate->gt($todayDate)) {
+            if ($locked->effective_date->toDateString() > $todayDate->toDateString()) {
                 return $locked->fresh(['employee', 'targetCompany', 'targetDepartment', 'targetPosition', 'targetManager', 'audits']);
             }
 
@@ -284,7 +284,7 @@ final class MovementService
     ): EmployeeMovement {
         Gate::forUser($actor)->authorize('apply', $movement);
 
-        $todayDate = ($today ?? CarbonImmutable::today())->startOfDay();
+        $todayDate = DueDateCutoff::resolve($today);
 
         return DB::transaction(function () use ($actor, $movement, $expectedVersion, $todayDate): EmployeeMovement {
             $locked = EmployeeMovement::query()->whereKey($movement->id)->lockForUpdate()->firstOrFail();
@@ -294,10 +294,10 @@ final class MovementService
                 throw new MovementConflictException('Chỉ có thể áp dụng đề nghị đang ở trạng thái đã duyệt (approved).', 'invalid_status_for_apply');
             }
 
-            $effectiveDate = CarbonImmutable::parse($locked->effective_date->toDateString())->startOfDay();
-            if ($effectiveDate->gt($todayDate)) {
+            $effectiveDate = $locked->effective_date->toDateString();
+            if ($effectiveDate > $todayDate->toDateString()) {
                 throw new MovementConflictException(
-                    sprintf('Chưa đến ngày hiệu lực (%s); không được áp dụng sớm biến động tương lai.', $effectiveDate->toDateString()),
+                    sprintf('Chưa đến ngày hiệu lực (%s); không được áp dụng sớm biến động tương lai.', $effectiveDate),
                     'effective_date_not_reached'
                 );
             }
@@ -318,7 +318,7 @@ final class MovementService
      */
     public function applyAllDueMovements(?CarbonImmutable $asOfDate = null): int
     {
-        $cutoff = ($asOfDate ?? CarbonImmutable::today())->startOfDay();
+        $cutoff = DueDateCutoff::resolve($asOfDate);
         $due = EmployeeMovement::query()
             ->where('status', MovementStatus::Approved->value)
             ->whereDate('effective_date', '<=', $cutoff->toDateString())
@@ -343,7 +343,7 @@ final class MovementService
                 }
 
                 // HR-FR-02: never apply before `effective_date`, even if the row changed meanwhile.
-                if ($locked->effective_date->copy()->startOfDay()->gt($cutoff)) {
+                if ($locked->effective_date->toDateString() > $cutoff->toDateString()) {
                     return;
                 }
 

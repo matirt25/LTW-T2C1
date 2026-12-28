@@ -22,7 +22,7 @@ final class LeaveController
     {
         $user = $request->user();
         $visible = $this->policy->visible($user)->select('id');
-        $query = LeaveRequest::whereIn('employee_id', $visible)->with('employee:id,full_name,employee_code');
+        $query = $this->policy->visibleRequests($user)->with('employee:id,full_name,employee_code');
         $filter = $request->validate(['q' => 'nullable|string|max:100', 'status' => 'nullable|string|max:40',
             'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100']);
         if (!empty($filter['q'])) {
@@ -39,7 +39,7 @@ final class LeaveController
         }
         $options = DB::table('hr_leave_policies')->where('approved', true)->get();
         $alerts = DB::table('hr_leave_audits')->where('notify_user_id', $user->id)
-            ->whereIn('record_id', LeaveRequest::whereIn('employee_id', $visible)
+            ->whereIn('record_id', $this->policy->visibleRequests($user)
                 ->whereColumn('emp_leave_requests.version', 'hr_leave_audits.version')->select('id'))
             ->where('action','!=','create')->latest('id')->limit(3)->get();
         $mine = $this->policy->staff($user);
@@ -54,7 +54,7 @@ final class LeaveController
     private function find(Request $request, string $id): LeaveRequest
     {
         $record = LeaveRequest::findOrFail($id);
-        abort_unless($this->policy->visible($request->user())->whereKey($record->employee_id)->exists(), 403);
+        abort_unless($this->policy->visibleRequests($request->user())->whereKey($record->id)->exists(), 403);
         return $record;
     }
 
@@ -131,6 +131,9 @@ final class LeaveController
             'pending_approval' => 'Đã gửi đơn cho quản lý duyệt.',
             default => 'Đã lưu hồ sơ.',
         };
+        if (!$request->expectsJson() && !$this->policy->visibleRequests($request->user())->whereKey($item->id)->exists()) {
+            return redirect()->route('modules.employees.leaves.index')->with('success', $message);
+        }
         return $request->expectsJson() ? WorkflowResponses::success($this->summary($item))
             : redirect()->route('modules.employees.leaves.show', $item->id)->with('success', $message);
     }
