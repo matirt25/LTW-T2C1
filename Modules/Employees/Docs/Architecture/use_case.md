@@ -1,6 +1,6 @@
 ## 1. use case
 0. **UC-0 use case tổng**
-![UC-0 use case tong](image/image.png)
+![UC-0 use case tổng](image/image.png)
 
 1. **UC-01 Tiếp nhận nhân viên mới**
 
