@@ -1,37 +1,49 @@
-## 1. use case
-0. **UC-0 use case tổng**
-![UC-0 use case tổng](image/image.png)
+# Employees — Bộ sơ đồ Use Case và Activity
 
-1. **UC-01 Tiếp nhận nhân viên mới**
+Tệp chỉnh sửa: [Employees.drawio](image/Employees.drawio) (15 trang). Quy ước: [UML_contract.md](UML_contract.md).
 
-![UC-01 Tiếp nhận nhân viên mới](image/image-1.png)
+## 1. Use Case Diagram
 
-2. **UC-02 — Điều chuyển / Thay đổi hồ sơ công việc**
+### UCD-00 — Tổng quan
 
-![UC-02 Điều chuyển / Thay đổi hồ sơ công việc](image/image-2.png)
+![UCD-00 Tổng quan](image/image.png)
 
-3. **UC-03 — Lập và gia hạn hợp đồng lao động**
+### UCD-01 — Tiếp nhận nhân viên
 
-![UC-03 Lập và gia hạn hợp đồng lao động](image/image-3.png)
+![UCD-01 Tiếp nhận nhân viên](image/image-1.png)
 
+### UCD-02 — Điều chuyển nhân sự
 
-4. **UC-04 — Duyệt nghỉ phép và cập nhật khả dụng**
+![UCD-02 Điều chuyển nhân sự](image/image-2.png)
 
-![UC-04 Duyệt nghỉ phép và cập nhật khả dụng](image/image-4.png)
+### UCD-03 — Hợp đồng lao động
 
+![UCD-03 Hợp đồng lao động](image/image-3.png)
 
-5. **Thực hiện nghỉ việc và bàn giao**
+### UCD-04 — Xin và duyệt nghỉ phép
 
-![Thực hiện nghỉ việc và bàn giao](image/image-5.png)
+![UCD-04 Xin và duyệt nghỉ phép](image/image-4.png)
 
-6. **UC-06 — Trích và chuẩn hóa kỹ năng từ hồ sơ có consent**
+### UCD-05 — Nghỉ việc và bàn giao
 
-![UC-06 Trích và chuẩn hóa kỹ năng từ hồ sơ có consent](image/image-6.png)
+![UCD-05 Nghỉ việc và bàn giao](image/image-5.png)
 
+### UCD-06 — Trích và chuẩn hóa kỹ năng
 
-7. **UC-07 — Gợi ý đào tạo theo kỹ năng còn thiếu**
+![UCD-06 Trích và chuẩn hóa kỹ năng](image/image-6.png)
 
-![UC-07 Gợi ý đào tạo theo kỹ năng còn thiếu](image/image-7.png)
+### UCD-07 — Gợi ý đào tạo
 
+![UCD-07 Gợi ý đào tạo](image/image-7.png)
 
-## 2. Đặc tả
+## 2. Activity Diagram
+
+- [AD-01 — Tiếp nhận nhân viên](image/AD-01.png)
+- [AD-02 — Điều chuyển nhân sự](image/AD-02.png)
+- [AD-03 — Hợp đồng lao động](image/AD-03.png)
+- [AD-04 — Xin và duyệt nghỉ phép](image/AD-04.png)
+- [AD-05 — Nghỉ việc và bàn giao](image/AD-05.png)
+- [AD-06 — Trích và chuẩn hóa kỹ năng](image/AD-06.png)
+- [AD-07 — Gợi ý đào tạo](image/AD-07.png)
+
+Đặc tả chi tiết: [SPECIFICATION.md](SPECIFICATION.md).
