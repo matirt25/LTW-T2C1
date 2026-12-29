@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Training\Routes as ExampleRoutes;
 use Illuminate\Support\Facades\Route;
+use Modules\Employees\App\Http\Controllers\EmployeesHubController;
 use Modules\Employees\App\Http\Controllers\MovementController;
 use Modules\Employees\App\Http\Controllers\OnboardingController;
 
@@ -17,7 +18,15 @@ Route::prefix('modules/employees')
     ->name('modules.employees.')
     ->middleware(['auth', 'can:access Employees'])
     ->group(function (): void {
-        Route::get('/', [OnboardingController::class, 'index'])->name('index');
+        Route::get('/', [EmployeesHubController::class, 'dashboard'])->name('index');
+        Route::get('/dashboard', [EmployeesHubController::class, 'dashboard'])->name('dashboard');
+        Route::get('/ux-mock', [EmployeesHubController::class, 'uxStudioMock'])->name('mock.studio');
+        Route::get('/offboarding', [EmployeesHubController::class, 'offboardingMock'])->name('mock.offboarding');
+        Route::get('/skills', [EmployeesHubController::class, 'skillsAiMock'])->name('mock.skills');
+        Route::get('/training', [EmployeesHubController::class, 'trainingAiMock'])->name('mock.training');
+        Route::get('/assets/{file}', [EmployeesHubController::class, 'asset'])
+            ->where('file', 'employees-mocks\.js')
+            ->name('assets');
 
         Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
             Route::get('/', [OnboardingController::class, 'index'])->name('index');
