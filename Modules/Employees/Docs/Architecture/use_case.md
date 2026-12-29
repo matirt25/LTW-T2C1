@@ -46,4 +46,7 @@ Tệp chỉnh sửa: [Employees.drawio](image/Employees.drawio) (15 trang). Quy 
 - [AD-06 — Trích và chuẩn hóa kỹ năng](image/AD-06.png)
 - [AD-07 — Gợi ý đào tạo](image/AD-07.png)
 
-Đặc tả chi tiết: [SPECIFICATION.md](SPECIFICATION.md).
+## 3. Đặc tả
+
+- [Đặc tả tổng hợp](SPECIFICATION.md)
+- [Bản cập nhật đặc tả](Specification_Update.md)
