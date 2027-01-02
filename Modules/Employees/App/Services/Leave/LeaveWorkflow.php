@@ -320,9 +320,7 @@ final class LeaveWorkflow
         $endsAt = CarbonImmutable::parse($item->ends_at, 'UTC');
         $zone = $item->timezone !== '' ? $item->timezone : (string) config('app.timezone');
         $item->planning_event_id = EmployeeHandoff::queue($item, $actor, 'HR-MF-04', 'Planning', 'employee.availability.changed', [
-            // HR-MF-04: effective dates as YYYY-MM-DD (inclusive, employee timezone) plus ISO-8601 UTC instants.
-            'effective_from' => $startsAt->setTimezone($zone)->toDateString(),
-            'effective_to' => $endsAt->subSecond()->setTimezone($zone)->toDateString(),
+            ...LeaveDays::effectiveDates($startsAt, $endsAt, $zone),
             'starts_at' => $startsAt->format('Y-m-d\TH:i:s\Z'),
             'ends_at' => $endsAt->format('Y-m-d\TH:i:s\Z'),
             'availability' => $action === 'approve' ? 'leave_approved' : 'leave_cancelled',

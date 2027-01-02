@@ -71,6 +71,16 @@ try {
         ]),
     ]);
     $currentSourceId = (string) Str::uuid();
+    $addLeave = static function (string $id, string $zone) use ($employee, $user): void {
+        DB::table('emp_leave_requests')->insert([
+            'id' => $id, 'employee_id' => $employee->id, 'created_by' => $user->id,
+            'type_code' => 'TEST', 'timezone' => $zone,
+            'starts_at' => '2031-01-01 02:00:00', 'ends_at' => '2031-01-01 05:00:00',
+            'idempotency_key' => (string) Str::uuid(), 'creation_hash' => hash('sha256', $id),
+        ]);
+    };
+    $addLeave($sourceId, 'Asia/Ho_Chi_Minh');
+    $addLeave($currentSourceId, 'Asia/Ho_Chi_Minh');
     $currentEnvelope = EmployeeHandoff::envelope(
         eventId: $currentEvent, target: 'Planning', eventType: 'employee.availability.changed',
         occurredAt: '2026-12-25T03:20:00Z', requirement: 'HR-MF-04', sourceId: $currentSourceId,
@@ -116,8 +126,53 @@ try {
     verifyMigration(Artisan::call('employees:migrate-handoffs', ['--apply' => true]) === 0, 'second apply succeeds');
     $again = DB::table('emp_integration_handoffs')->where('event_id', $legacyEvent)->value('payload');
     verifyMigration(json_decode($again, true) === $payload, 'second apply is a no-op');
+    foreach ([
+        ['Asia/Ho_Chi_Minh', '2030-12-31T17:00:00Z', '2031-01-01T17:00:00Z', '2031-01-01', '2031-01-01'],
+        ['Asia/Ho_Chi_Minh', '2031-01-30T17:00:00Z', '2031-02-02T17:00:00Z', '2031-01-31', '2031-02-02'],
+        ['America/New_York', '2031-01-01T05:00:00Z', '2031-01-02T05:00:00Z', '2031-01-01', '2031-01-01'],
+        ['Invalid/Zone', '2030-12-31T17:00:00Z', '2031-01-01T17:00:00Z', null, null],
+        [null, '2030-12-31T17:00:00Z', '2031-01-01T17:00:00Z', null, null],
+    ] as [$zone, $start, $end, $from, $to]) {
+        $id = (string) Str::uuid();
+        if ($zone !== null) {
+            $addLeave($id, $zone);
+        }
+        $event = (string) Str::uuid();
+        $legacyBody = EmployeeHandoff::envelope($event, 'planning', 'employee.availability.changed',
+            '2026-12-25T03:20:00Z', 'HR-MF-04', $id, [
+                'employee_id' => $employee->id, 'source_version' => 2, 'availability' => 'leave_cancelled',
+                'effective_from' => $start, 'effective_to' => $end,
+            ]);
+        $legacyBody['contract_version'] = '1.0.0';
+        $query = DB::table('emp_integration_handoffs')->where('event_id', $event);
+        $query->insert($base + [
+            'id' => (string) Str::uuid(), 'event_id' => $event, 'target_module' => 'Planning',
+            'handoff_type' => 'employee.availability.changed', 'idempotency_key' => 'legacy:'.$id,
+            'payload' => json_encode($legacyBody, JSON_THROW_ON_ERROR),
+        ]);
+        $read = static fn () => json_decode($query->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        verifyMigration(Artisan::call('employees:migrate-handoffs', ['--apply' => true]) === 0, 'apply '.$zone);
+        if ($from === null) {
+            verifyMigration($read() == $legacyBody && str_contains(Artisan::output(), 'HR-MF-04:'),
+                'missing request or invalid timezone requires reconciliation');
+            continue;
+        }
+        $correct = $read();
+        $dates = $correct['payload'];
+        verifyMigration($dates['effective_from'] === $from && $dates['effective_to'] === $to
+            && $dates['starts_at'] === $start && $dates['ends_at'] === $end
+            && $correct['event_id'] === $event, 'local inclusive dates, unchanged instants '.$zone);
+        $wrong = $correct;
+        $wrong['payload']['effective_from'] = '2030-01-01';
+        $query->update(['payload' => json_encode($wrong, JSON_THROW_ON_ERROR)]);
+        verifyMigration(Artisan::call('employees:migrate-handoffs', ['--apply' => true]) === 0
+            && $read() == $correct, 'repair pending v2 '.$zone);
+    }
     // One convertible row and one collision with the already-current envelope.
     foreach ([(string) Str::uuid(), $currentSourceId] as $candidate) {
+        if ($candidate !== $currentSourceId) {
+            $addLeave($candidate, 'Asia/Ho_Chi_Minh');
+        }
         $copy = (array) $before;
         $copy['id'] = (string) Str::uuid();
         $copy['event_id'] = (string) Str::uuid();

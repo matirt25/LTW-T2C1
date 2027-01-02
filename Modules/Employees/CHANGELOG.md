@@ -1,5 +1,9 @@
 # CHANGELOG — Employees
 
+## Chưa phát hành
+
+- HR-FR-04 dùng múi giờ đơn nghỉ để tính ngày hiệu lực khi chuyển handoff sang v2 và khi rà lại bản ghi chưa xác nhận có thời điểm UTC. Giữ nguyên thời điểm, bỏ qua bản ghi thiếu tham chiếu hoặc múi giờ hợp lệ để đối soát.
+
 **Bản tạm thời, chưa hoàn thiện.** Theo dõi tiến độ của module, không phải lịch sử phát hành.
 
 ## Triển khai contract 2.0.0 cho HR-FR-01…HR-FR-04 (chưa kiểm chứng runtime)

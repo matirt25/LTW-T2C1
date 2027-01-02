@@ -7,9 +7,11 @@ namespace Modules\Employees\App\Console;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Employees\App\Enums\HandoffStatus;
 use Modules\Employees\App\Models\IntegrationHandoff;
 use Modules\Employees\App\Services\EmployeeHandoff;
+use Modules\Employees\App\Services\Leave\LeaveDays;
 
 /**
  * CONTRACT.md §6: controlled conversion of legacy `emp_integration_handoffs` rows
@@ -57,9 +59,14 @@ final class MigrateHandoffsCommand extends Command
         $skipped = [];
 
         IntegrationHandoff::query()->chunkById(500, function ($rows) use (&$plan, &$skipped): void {
+            // Load only the calendar and ownership fields, once per chunk.
+            $ids = $rows->pluck('payload.source_id')
+                ->filter(static fn ($id) => is_string($id) && Str::isUuid($id))->unique();
+            $leaves = $ids->isEmpty() ? [] : DB::table('emp_leave_requests')
+                ->whereIn('id', $ids)->get(['id', 'employee_id', 'timezone'])->keyBy('id')->all();
             /** @var IntegrationHandoff $row */
             foreach ($rows as $row) {
-                $result = $this->convert($row);
+                $result = $this->convert($row, $leaves);
                 if (is_string($result)) {
                     $skipped[] = ['id' => (string) $row->id, 'reason' => $result];
                     continue;
@@ -95,7 +102,7 @@ final class MigrateHandoffsCommand extends Command
         }
 
         $this->info(sprintf(
-            'Tổng hợp: sẽ chuyển %d, bỏ qua %d (đã là 2.0.0/bản ghi confirmed/không xác định requirement).',
+            'Tổng hợp: sẽ chuyển %d, bỏ qua %d (xem lý do tại từng dòng SKIP).',
             count($plan),
             count($skipped),
         ));
@@ -140,7 +147,7 @@ final class MigrateHandoffsCommand extends Command
     /**
      * @return array<string, mixed>|string Converted row, or the reason to skip it.
      */
-    private function convert(IntegrationHandoff $row): array|string
+    private function convert(IntegrationHandoff $row, array $leaves): array|string
     {
         if ($row->status === HandoffStatus::Confirmed) {
             return 'confirmed: lịch sử đã hoàn tất, không được sửa';
@@ -156,6 +163,28 @@ final class MigrateHandoffsCommand extends Command
         }
 
         $inner = $this->normalizeInner($envelope, $payload, $row);
+        // Recheck pending v2 rows too: an earlier conversion used UTC dates.
+        if ($requirement === 'HR-MF-04' && (isset($inner['starts_at']) || isset($inner['ends_at']))) {
+            $requestId = $envelope['source_id'] ?? null;
+            if (!is_string($requestId)
+                || !isset($inner['starts_at'], $inner['ends_at'])
+                || $inner['employee_id'] !== (string) $row->source_employee_id) {
+                return 'HR-MF-04: thiếu hoặc sai tham chiếu đơn nghỉ/thời gian, cần đối soát';
+            }
+            $leave = $leaves[$requestId] ?? null;
+            $zone = $leave?->timezone;
+            static $zones = null;
+            $zones ??= array_flip(timezone_identifiers_list(\DateTimeZone::ALL_WITH_BC));
+            if ($leave?->employee_id !== $inner['employee_id'] || !isset($zones[$zone])) {
+                return 'HR-MF-04: không tìm thấy đơn nghỉ hoặc múi giờ không hợp lệ, cần đối soát';
+            }
+            $start = CarbonImmutable::parse($inner['starts_at'], 'UTC');
+            $end = CarbonImmutable::parse($inner['ends_at'], 'UTC');
+            if ($end->lte($start)) {
+                return 'HR-MF-04: khoảng nghỉ không hợp lệ, cần đối soát';
+            }
+            $inner = LeaveDays::effectiveDates($start, $end, $zone) + $inner;
+        }
         $sourceId = (string) ($envelope['source_id'] ?? $inner['movement_id'] ?? $row->source_employee_id);
         $sourceVersion = (int) ($inner['source_version'] ?? $row->source_version);
         $occurredAt = EmployeeHandoff::timestamp((string) ($envelope['occurred_at'] ?? $row->created_at));

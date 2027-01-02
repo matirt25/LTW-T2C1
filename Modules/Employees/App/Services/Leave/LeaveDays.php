@@ -9,6 +9,15 @@ use Modules\Employees\App\Models\LeaveRequest;
 
 final class LeaveDays
 {
+    /** Convert a half-open UTC interval to inclusive dates on the original leave calendar. */
+    public static function effectiveDates(CarbonImmutable $start, CarbonImmutable $end, string $zone): array
+    {
+        return [
+            'effective_from' => $start->setTimezone($zone)->toDateString(),
+            'effective_to' => $end->subSecond()->setTimezone($zone)->toDateString(),
+        ];
+    }
+
     // Existing balances, signed ledger deltas and API clients use the demo's 8-hour unit.
     // This conversion is for storage only. Shift length never determines the day charge.
     private const UNITS_PER_DAY = 480;
